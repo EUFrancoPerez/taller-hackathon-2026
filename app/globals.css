@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+:root {
+  --surface: #ffffff;
+  --sidebar: #f7f7f8;
+  --border: #ececee;
+  --text: #18181b;
+  --muted: #8a8a93;
+  --faint: #b4b4bb;
+  --accent: #7c6cf2;
+  /* dataviz reference palette (light) — categorical slots, fixed order */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  /* status (severity) — always paired with icon + label */
+  --critical: #dc3c3d;
+  --serious: #f18a59;
+  --warning: #fbb315;
+  --good: #0aac23;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-critical: var(--critical);
+  --color-serious: var(--serious);
+  --color-warning: var(--warning);
+  --color-good: var(--good);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body {
+  background: var(--sidebar);
+  color: var(--text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: #e7e3ff;
+}
+
+.label-xs {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #18181b;
+  color: white;
+  font-weight: 500;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+.btn-primary:hover {
+  background: #2d2d33;
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  background: white;
+  font-size: 12.5px;
+  font-weight: 400;
+  padding: 6px 11px;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+.btn-ghost:hover {
+  background: #f4f4f5;
+}
+.btn-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.link {
+  color: var(--accent);
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+.input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  background: white;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #ede9fe;
+}
+
+.scroll-thin::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: #dcdce0;
+  border-radius: 8px;
+}
+
+.prose-chiron h2 {
+  font-weight: 500;
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+.prose-chiron h3 {
+  font-weight: 500;
+  font-size: 13.5px;
+  margin: 12px 0 4px;
+}
+.prose-chiron p {
+  margin: 6px 0;
+}
+.prose-chiron ul {
+  list-style: disc;
+  padding-left: 18px;
+}
+.prose-chiron ol {
+  list-style: decimal;
+  padding-left: 18px;
+}
+.prose-chiron code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: #f4f4f5;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.prose-chiron table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.prose-chiron td,
+.prose-chiron th {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+}
+.prose-chiron a {
+  color: var(--accent);
+}
