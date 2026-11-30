@@ -32,7 +32,7 @@ Headless crawl:
 npm run agent -- --org <github-org> [--jira https://acme.atlassian.net]
 ```
 
-Jira stays fresh without a full crawl. Work Orders, project and repo pages sync tickets changed since the last sync whenever that sync is over 60s old, and the board has a **Sync now** button (`POST /api/jira/sync`). Jira Cloud's search index can take about 15s to reflect a ticket move.
+**Two-way Jira:** drag a card on any Work Orders board and Chiron drives the real Jira workflow (`POST /api/jira/move`). Status transitions are chosen by status category, so it works with any Jira language. Moving to Backlog takes the ticket out of the sprint, and moving out of Backlog puts it into the active sprint. If Jira rejects a move, the card snaps back and shows the reason. Jira stays fresh without a full crawl. Work Orders, project and repo pages sync tickets changed since the last sync whenever that sync is over 60s old, and the board has a **Sync now** button (`POST /api/jira/sync`). Jira Cloud's search index can take about 15s to reflect a ticket move.
 
 Threat intel (CISA KEV, EPSS, KEV → package mapping) refreshes as an agent phase, and on page load whenever it's older than 1 hour. The refresh runs in the background, so pages never wait on it once cached. Run it manually with `npm run intel`.
 

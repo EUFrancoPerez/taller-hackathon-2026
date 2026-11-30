@@ -1,4 +1,4 @@
-import { db, getSetting, now, setSetting } from "../db/client";
+import { db, getSetting, logActivity, now, setSetting } from "../db/client";
 import { linkWorkOrders } from "./linker";
 import { seedJira } from "./jira-seed";
 
@@ -39,6 +39,29 @@ async function jiraGet<T>(cfg: JiraConfig, path: string): Promise<T> {
   });
   if (!res.ok) throw new Error(`Jira ${path} → ${res.status} ${(await res.text()).slice(0, 200)}`);
   return (await res.json()) as T;
+}
+
+async function jiraSend(cfg: JiraConfig, method: "POST" | "PUT", path: string, body: unknown): Promise<void> {
+  const res = await fetch(`${cfg.baseUrl}${path}`, {
+    method,
+    headers: {
+      authorization: `Basic ${Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64")}`,
+      accept: "application/json",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    let msg = text.slice(0, 300);
+    try {
+      const j = JSON.parse(text);
+      msg = [...(j.errorMessages ?? []), ...Object.values(j.errors ?? {})].join("; ") || msg;
+    } catch {
+      /* keep raw text */
+    }
+    throw new Error(`Jira ${res.status}: ${msg}`);
+  }
 }
 
 const upsertProject = () =>
@@ -104,31 +127,7 @@ async function fetchIssues(cfg: JiraConfig, jql: string, log: (m: string) => voi
     );
     db.transaction((issues: any[]) => {
       for (const i of issues) {
-        const f = i.fields;
-        const status = f.status?.name ?? "To Do";
-        const cat = f.status?.statusCategory?.key ?? "new";
-        // only an active or upcoming sprint counts; a ticket left in a closed sprint is back in the backlog
-        const sprints: any[] = Array.isArray(f.customfield_10020) ? f.customfield_10020 : [];
-        const sprint = [...sprints].reverse().find((sp) => sp?.state === "active" || sp?.state === "future") ?? null;
-        upI.run({
-          key: i.key,
-          project_key: i.key.split("-")[0],
-          summary: f.summary,
-          status,
-          status_category: cat,
-          column_name: toColumn(status, cat),
-          type: f.issuetype?.name ?? null,
-          priority: f.priority?.name ?? null,
-          assignee: f.assignee?.displayName ?? null,
-          reporter: f.reporter?.displayName ?? null,
-          sprint: sprint?.name ?? null,
-          epic: f.parent?.fields?.summary ?? null,
-          labels: JSON.stringify(f.labels ?? []),
-          url: `${cfg.baseUrl}/browse/${i.key}`,
-          created_at: f.created,
-          updated_at: f.updated,
-          source: "jira",
-        });
+        upI.run(issueRow(cfg, i));
       }
     })(page.issues ?? []);
     total += (page.issues ?? []).length;
@@ -188,4 +187,136 @@ export async function ensureFreshJira(waitMs = 5000): Promise<void> {
     globalThis.__chironJiraSync.catch((e) => console.error("[jira] sync failed:", e.message));
   }
   await Promise.race([globalThis.__chironJiraSync.catch(() => undefined), new Promise((r) => setTimeout(r, waitMs))]);
+}
+
+/** Map a Jira REST issue onto a jira_issues row (column derived from status category + sprint). */
+function issueRow(cfg: JiraConfig, i: any) {
+  const f = i.fields;
+  const status = f.status?.name ?? "To Do";
+  const cat = f.status?.statusCategory?.key ?? "new";
+  // only an active or upcoming sprint counts; a ticket left in a closed sprint is back in the backlog
+  const sprints: any[] = Array.isArray(f.customfield_10020) ? f.customfield_10020 : [];
+  const sprint = [...sprints].reverse().find((sp) => sp?.state === "active" || sp?.state === "future") ?? null;
+  return {
+    key: i.key,
+    project_key: i.key.split("-")[0],
+    summary: f.summary,
+    status,
+    status_category: cat,
+    column_name: toColumn(status, cat),
+    type: f.issuetype?.name ?? null,
+    priority: f.priority?.name ?? null,
+    assignee: f.assignee?.displayName ?? null,
+    reporter: f.reporter?.displayName ?? null,
+    sprint: sprint?.name ?? null,
+    epic: f.parent?.fields?.summary ?? null,
+    labels: JSON.stringify(f.labels ?? []),
+    url: `${cfg.baseUrl}/browse/${i.key}`,
+    created_at: f.created,
+    updated_at: f.updated,
+    source: "jira",
+  };
+}
+
+/** Re-read one issue straight from Jira (not the search index, so no indexing lag) and store it. */
+async function refreshIssue(cfg: JiraConfig, key: string) {
+  const issue = await jiraGet<any>(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=${ISSUE_FIELDS}`);
+  upsertJiraIssue().run(issueRow(cfg, issue));
+  markBacklog();
+  linkWorkOrders();
+  return db.prepare("SELECT key, status, column_name, sprint FROM jira_issues WHERE key = ?").get(key) as {
+    key: string;
+    status: string;
+    column_name: string;
+    sprint: string | null;
+  };
+}
+
+const TARGET_CATEGORY: Record<Column, "new" | "indeterminate" | "done"> = {
+  Backlog: "new",
+  "To Do": "new",
+  "In Progress": "indeterminate",
+  "In Review": "indeterminate",
+  Done: "done",
+};
+
+export interface MoveResult {
+  key: string;
+  status: string;
+  column: string;
+  sprint: string | null;
+  changed: boolean;
+  note?: string;
+}
+
+/**
+ * Move a ticket to a Chiron column by driving the Jira workflow: status transitions are chosen by status category
+ * (language-independent); Backlog / To Do also move the ticket out of / into the board's active sprint.
+ */
+export async function moveJiraIssue(key: string, column: Column): Promise<MoveResult> {
+  const cfg = jiraConfigFromEnv(getSetting("jira_url"));
+  if (!cfg) throw new Error("Jira is not configured (demo data is read-only).");
+  if (!COLUMNS.includes(column)) throw new Error(`Unknown column ${column}`);
+  const projectKey = key.split("-")[0];
+  const notes: string[] = [];
+  let changed = false;
+
+  const issue = await jiraGet<any>(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=status,customfield_10020`);
+  const currentCat: string = issue.fields.status?.statusCategory?.key ?? "new";
+  const sprints: any[] = Array.isArray(issue.fields.customfield_10020) ? issue.fields.customfield_10020 : [];
+  const inOpenSprint = sprints.some((sp) => sp?.state === "active" || sp?.state === "future");
+  const want = TARGET_CATEGORY[column];
+
+  // 1) status transition
+  const reviewLike = /review|revisi|qa|test|verif/i;
+  const { transitions } = await jiraGet<{ transitions: any[] }>(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
+  const currentIsReview = reviewLike.test(issue.fields.status?.name ?? "");
+  const needsTransition = currentCat !== want || (column === "In Review" && !currentIsReview) || (column === "In Progress" && currentIsReview);
+  if (needsTransition) {
+    const candidates = transitions.filter((t) => t.to?.statusCategory?.key === want);
+    let pick = candidates[0];
+    if (column === "In Review") pick = candidates.find((t) => reviewLike.test(t.to?.name ?? "")) ?? candidates[0];
+    if (column === "In Progress") pick = candidates.find((t) => !reviewLike.test(t.to?.name ?? "")) ?? candidates[0];
+    if (!pick && currentCat !== want) {
+      throw new Error(`Your Jira workflow doesn't allow moving ${key} from "${issue.fields.status?.name}" to ${column}.`);
+    }
+    if (pick && !(currentCat === want && pick.to?.name === issue.fields.status?.name)) {
+      await jiraSend(cfg, "POST", `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`, { transition: { id: pick.id } });
+      changed = true;
+    }
+    if (column === "In Review" && !(pick && reviewLike.test(pick.to?.name ?? ""))) {
+      notes.push("This Jira workflow has no review status, so the ticket is In Progress in Jira. Chiron shows it as In Review while its PR is open.");
+    }
+  }
+
+  // 2) sprint membership (Scrum boards only)
+  if (column === "Backlog" && inOpenSprint) {
+    await jiraSend(cfg, "POST", "/rest/agile/1.0/backlog/issue", { issues: [key] });
+    changed = true;
+  } else if (column !== "Backlog" && !inOpenSprint) {
+    const boards = await jiraGet<any>(cfg, `/rest/agile/1.0/board?projectKeyOrId=${projectKey}&type=scrum`);
+    const boardId = boards.values?.[0]?.id;
+    if (boardId) {
+      const active = await jiraGet<any>(cfg, `/rest/agile/1.0/board/${boardId}/sprint?state=active`);
+      const sprintId = active.values?.[0]?.id;
+      if (sprintId) {
+        await jiraSend(cfg, "POST", `/rest/agile/1.0/sprint/${sprintId}/issue`, { issues: [key] });
+        changed = true;
+      }
+      else if (column === "To Do") notes.push("No active sprint on this board, so the ticket stays in the backlog.");
+    }
+  }
+
+  const row = await refreshIssue(cfg, key);
+  if (row.column_name !== column && !notes.length) {
+    notes.push(
+      row.column_name === "In Review"
+        ? `${changed ? "Updated in Jira" : `Already "${row.status}" in Jira`}. Chiron keeps it in In Review because its linked PR is open and ready for review.`
+        : row.column_name === "Backlog"
+          ? `${changed ? "Updated in Jira" : "No change in Jira"}. It's not in an active sprint, so it shows in Backlog.`
+          : `${changed ? "Updated in Jira" : "No change in Jira"} (${row.status}).`,
+    );
+  }
+  if (changed) logActivity("jira", `Moved ${key} to ${column} in Jira (${row.status})`, `${cfg.baseUrl}/browse/${key}`);
+  return { key, status: row.status, column: row.column_name, sprint: row.sprint, changed, note: notes.join(" ") || undefined };
 }

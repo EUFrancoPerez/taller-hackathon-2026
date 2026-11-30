@@ -59,7 +59,7 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
         </div>
       </div>
 
-      {tab === "board" && <Kanban issues={tickets} limitPerColumn={25} />}
+      {tab === "board" && <Kanban issues={tickets} limitPerColumn={25} editable={Boolean(jiraConfigFromEnv(getSetting("jira_url")))} />}
 
       {(tab === "tracking" || tab === "links") && (
         <TicketTable tickets={tab === "links" ? linked : sorted.filter((t) => t.column_name !== "Done" || linkedPrs(t).length > 0)} />

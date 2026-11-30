@@ -7,7 +7,8 @@ import { Kanban } from "@/components/Kanban";
 import { FindingsTable } from "@/components/FindingsTable";
 import { db } from "@/lib/db/client";
 import { getRepo, listFindings, listIssues, listJira, listPrs, prThroughput, type PrRow } from "@/lib/queries";
-import { ensureFreshJira } from "@/lib/agent/jira";
+import { ensureFreshJira, jiraConfigFromEnv } from "@/lib/agent/jira";
+import { getSetting } from "@/lib/db/client";
 
 export default async function RepoPage({ params, searchParams }: { params: Promise<{ owner: string; name: string }>; searchParams: Promise<{ tab?: string; page?: string }> }) {
   const { owner, name } = await params;
@@ -145,7 +146,7 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
           <Empty title="No issues" />
         ))}
 
-      {tab === "jira" && (jira.length ? <Kanban issues={jira} /> : <Empty title="No Jira tickets linked">Mention a Jira key (e.g. SHOP-12) in a PR title or branch to link it.</Empty>)}
+      {tab === "jira" && (jira.length ? <Kanban issues={jira} editable={Boolean(jiraConfigFromEnv(getSetting("jira_url")))} /> : <Empty title="No Jira tickets linked">Mention a Jira key (e.g. SHOP-12) in a PR title or branch to link it.</Empty>)}
 
       {tab === "vulnerabilities" && <FindingsTable findings={findings} showRepo={false} page={Number(page ?? 1)} pageHref={(n) => `${base}?tab=vulnerabilities&page=${n}`} />}
     </>
