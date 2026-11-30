@@ -2,17 +2,19 @@ import Link from "next/link";
 import { ArrowRight, Bot, Kanban as KanbanIcon } from "lucide-react";
 import { Empty, Kpi, PageHeader, ProjectAvatar, Section, timeAgo, ECOSYSTEM_LABEL, GithubIcon } from "@/components/ui";
 import { SeverityByEcosystemChart, ThroughputChart } from "@/components/charts";
-import { getJiraUrl, getOrg, latestRun, listActivity, listProjects, llmCost, orgStats, prThroughput, severityByEcosystem } from "@/lib/queries";
+import { getJiraUrl, getOrg, latestRun, listActivity, listProjects, llmCost, orgStats, prThroughput, severityByEcosystem, threatRadar } from "@/lib/queries";
+import { ensureFreshIntel } from "@/lib/agent/intel";
+import { ExploitedBadge, EpssBadge } from "@/components/ThreatRadar";
 
-export default function Home() {
+export default async function Home() {
   const org = getOrg();
   const run = latestRun();
   if (!org || !run) {
     return (
       <>
         <PageHeader
-          title="Connect Work Orders with every CVS repo & Jira board"
-          subtitle="Chiron's CVS agent crawls a GitHub organization and Jira, tracks every repository, PR, issue and ticket in one place, and flags vulnerable dependencies with one-click remediation."
+          title="Connect Work Orders with every repository & Jira board"
+          subtitle="Chiron's code agent crawls a GitHub organization and Jira, tracks every repository, PR, issue and ticket in one place, and flags vulnerable dependencies with one-click remediation."
         />
         <div className="card flex items-center justify-between px-6 py-6">
           <div>
@@ -27,7 +29,9 @@ export default function Home() {
     );
   }
 
+  await ensureFreshIntel();
   const stats = orgStats();
+  const hits = threatRadar().filter((r) => r.affected.length > 0);
   const projects = listProjects();
   const sev = severityByEcosystem().map((r) => ({ ...r, ecosystem: ECOSYSTEM_LABEL[r.ecosystem] ?? r.ecosystem }));
   const cost = llmCost();
@@ -63,9 +67,43 @@ export default function Home() {
         <Kpi label="Open PRs" value={stats.openPrs} href="/work-orders" />
         <Kpi label="Open issues" value={stats.openIssues} />
         <Kpi label="Jira in flight" value={stats.jiraInProgress} hint={`${stats.workOrders} linked to PRs`} href="/work-orders" />
-        <Kpi label="Critical findings" value={stats.critical} tone={stats.critical ? "critical" : "good"} hint={`${stats.high} high`} href="/vulnerabilities?severity=CRITICAL" />
+        <Kpi
+          label="Exploited in the wild"
+          value={stats.exploited}
+          tone={stats.exploited ? "critical" : "good"}
+          hint={`${stats.critical} critical · ${stats.high} high`}
+          href="/vulnerabilities?view=findings&exploited=1"
+        />
         <Kpi label="Remediating" value={stats.remediating} hint={`of ${stats.findings} findings`} tone="good" href="/vulnerabilities" />
       </div>
+
+      {hits.length > 0 && (
+        <Section
+          title="Breaking companies right now, and it hits you"
+          hint="CISA Known Exploited Vulnerabilities matched against your repos"
+          right={
+            <Link href="/vulnerabilities" className="link text-[12px]">
+              Threat radar
+            </Link>
+          }
+        >
+          <div className="grid grid-cols-3 gap-3">
+            {hits.slice(0, 3).map((h) => (
+              <Link key={h.cve} href="/vulnerabilities" className="card border-[#f6caca] p-4 transition-colors hover:border-[#eba8a8]">
+                <div className="flex flex-wrap gap-1.5">
+                  <ExploitedBadge ransomware={h.ransomware} />
+                  <EpssBadge score={h.epss} pct={h.epss_pct} />
+                </div>
+                <div className="mt-2 line-clamp-2 text-[13.5px] text-ink">{h.name}</div>
+                <div className="mt-1 font-mono text-[11px] text-muted">{h.cve}</div>
+                <div className="mt-3 border-t border-line pt-2 text-[11.5px] text-[#b42324]">
+                  {[...new Set(h.affected.map((a) => a.repo))].join(", ")}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      )}
 
       <Section title="Project & Tech" hint={`${projects.length} projects`}>
         <div className="grid grid-cols-3 gap-3">

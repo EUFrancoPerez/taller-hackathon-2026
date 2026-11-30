@@ -6,8 +6,9 @@ import { syncAdvisoryFeed } from "./advisories";
 import { crawlJira } from "./jira";
 import { linkWorkOrders } from "./linker";
 import { groupProjects } from "./grouping";
+import { refreshIntel } from "./intel";
 
-export const PHASES = ["repos", "manifests", "jira", "work-orders", "vulnerabilities", "advisories", "grouping"] as const;
+export const PHASES = ["repos", "manifests", "jira", "work-orders", "vulnerabilities", "advisories", "threat-intel", "grouping"] as const;
 export type Phase = (typeof PHASES)[number];
 
 export interface CrawlOptions {
@@ -140,7 +141,21 @@ export async function runCrawl(runId: number, opts: CrawlOptions): Promise<void>
       log(`Advisory feed failed: ${e.message}`, "warn");
     }
 
-    // 7. Project & Tech grouping
+    // 7. threat intel: CISA KEV (exploited in the wild), EPSS, KEV CVE → package mapping
+    setPhase("threat-intel");
+    try {
+      await refreshIntel((m) => log(m));
+      stats.exploited = (
+        db
+          .prepare("SELECT COUNT(*) c FROM repo_vulnerabilities rv JOIN vulnerabilities v ON v.id = rv.vuln_id JOIN kev k ON k.cve = v.cve WHERE rv.status != 'dismissed'")
+          .get() as { c: number }
+      ).c;
+      log(`${stats.exploited} findings are actively exploited in the wild (CISA KEV)`);
+    } catch (e: any) {
+      log(`Threat intel failed: ${e.message}`, "warn");
+    }
+
+    // 8. Project & Tech grouping
     setPhase("grouping");
     stats.projects = await groupProjects((m) => log(m));
 

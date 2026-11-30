@@ -3,7 +3,7 @@ import { z } from "zod";
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { claude, claudeEnabled, FALLBACK_PARAMS, MODEL, recordUsage, textOf } from "@/lib/llm/claude";
 import { db } from "@/lib/db/client";
-import { listFindings, listJira, listPrs, listProjects, listRepos, orgStats, getOrg } from "@/lib/queries";
+import { listFindings, listJira, listPrs, listProjects, listRepos, orgStats, getOrg, threatRadar } from "@/lib/queries";
 
 export const runtime = "nodejs";
 
@@ -13,6 +13,30 @@ const json = (v: unknown, max = 24000) => {
 };
 
 const tools = [
+  betaZodTool({
+    name: "exploited_vulnerabilities",
+    description:
+      "Vulnerabilities actively exploited in the wild right now (CISA Known Exploited Vulnerabilities, last 12 months plus any in our findings), with EPSS exploitation probability, ransomware use, CISA fix deadline, and which of our repos/packages are affected. Use for questions like 'what is breaking companies', 'are we exposed to X', 'what should we fix first'. Optional stack filter: PHP, Java, Node / JS, Go, Python, Ruby, Rust.",
+    inputSchema: z.object({ stack: z.string().optional(), only_affecting_us: z.boolean().optional() }),
+    run: async ({ stack, only_affecting_us }) =>
+      json(
+        threatRadar({ stack })
+          .filter((r) => !only_affecting_us || r.affected.length > 0 || r.platformRepos.length > 0)
+          .slice(0, 40)
+          .map((r) => ({
+            cve: r.cve,
+            name: r.name,
+            vendor_product: `${r.vendor} ${r.product}`,
+            stack: r.stack,
+            kev_added: r.date_added,
+            cisa_due: r.due_date,
+            ransomware: Boolean(r.ransomware),
+            epss: r.epss,
+            affects_us: [...new Set(r.affected.map((a) => `${a.full_name} (${a.package}@${a.version} → fix ${a.fixed ?? "n/a"})`))],
+            runtime_check_repos: r.platformRepos.map((p) => p.full_name),
+          })),
+      ),
+  }),
   betaZodTool({
     name: "org_overview",
     description: "Org-wide totals (repos, open PRs/issues, Jira in progress, vulnerability counts) and the list of Chiron projects with per-project counts.",

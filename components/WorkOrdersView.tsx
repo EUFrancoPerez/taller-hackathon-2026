@@ -4,6 +4,9 @@ import { AlertTriangle, GitPullRequest, CircleDashed, Circle, Loader, CircleDotD
 import { Kanban } from "./Kanban";
 import { Empty, Kpi, PersonPill, PrStateChip, Section, Tabs, timeAgo } from "./ui";
 import { linkedPrs, type JiraRow, type PrRow } from "@/lib/queries";
+import { JiraSyncButton } from "./JiraSyncButton";
+import { getSetting } from "@/lib/db/client";
+import { jiraConfigFromEnv } from "@/lib/agent/jira";
 
 const COLUMN_ORDER = ["In Progress", "In Review", "To Do", "Backlog", "Done"];
 const COLUMN_ICON: Record<string, typeof Circle> = {
@@ -49,7 +52,12 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
         <Kpi label="In flight, no PR" value={stuck.length} tone={stuck.length ? "serious" : "good"} href={`${base}?tab=gaps`} />
       </div>
 
-      <Tabs base={base} active={tab} tabs={tabs} />
+      <div className="relative">
+        <Tabs base={base} active={tab} tabs={tabs} />
+        <div className="absolute right-0 top-0">
+          <JiraSyncButton lastSynced={getSetting("jira_synced_at")} configured={Boolean(jiraConfigFromEnv(getSetting("jira_url")))} />
+        </div>
+      </div>
 
       {tab === "board" && <Kanban issues={tickets} limitPerColumn={25} />}
 

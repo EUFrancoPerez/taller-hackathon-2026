@@ -11,7 +11,9 @@
     "test": "vitest run",
     "agent": "tsx scripts/agent-cli.ts",
     "seed:demo": "tsx scripts/seed-demo-org.ts",
-    "seed:jira": "tsx scripts/seed-jira.ts"
+    "seed:jira": "tsx scripts/seed-jira.ts",
+    "intel": "tsx scripts/intel-refresh.ts",
+    "jira:boards": "tsx scripts/jira-boards.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

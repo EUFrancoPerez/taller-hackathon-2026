@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chiron · Exploited-Vulnerability Remediation & Delivery Intelligence. Proposal for CVS Health</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #18181b; --muted: #6b6b74; --faint: #a1a1aa; --line: #e7e7ea; --bg: #ffffff; --soft: #f7f7f8;
+    --accent: #6d5ce8; --accent-soft: #f3f1ff; --critical: #b42324; --critical-soft: #fdecec; --good: #006c10; --good-soft: #effaf1;
+    --warn: #b54708; --warn-soft: #fef1ea;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: var(--soft); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-weight: 300; line-height: 1.55; font-size: 15px; }
+  .doc { max-width: 980px; margin: 0 auto; padding: 48px 32px 80px; }
+  .page { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 56px 64px; margin-bottom: 28px; }
+  h1, h2, h3 { font-weight: 400; letter-spacing: -0.01em; margin: 0; }
+  h1 { font-size: 40px; line-height: 1.12; }
+  h2 { font-size: 26px; margin-bottom: 6px; }
+  h3 { font-size: 17px; font-weight: 500; margin: 26px 0 8px; }
+  p { margin: 10px 0; }
+  .eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .lead { font-size: 18px; color: #3f3f46; }
+  .muted { color: var(--muted); }
+  .faint { color: var(--faint); }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em; }
+  a { color: var(--accent); text-decoration: none; }
+  strong { font-weight: 500; }
+  ul { padding-left: 20px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+
+  /* cover */
+  .cover { min-height: 920px; display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; }
+  .brand .dot { color: var(--accent); }
+  .cover h1 { margin-top: 140px; }
+  .cover .for { margin-top: 18px; font-size: 20px; color: var(--muted); }
+  .cover-meta { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; border-top: 1px solid var(--line); padding-top: 20px; font-size: 13px; }
+  .tag { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12.5px; color: var(--muted); margin: 0 6px 6px 0; }
+
+  /* components */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0; }
+  .kpi { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .v { font-size: 30px; font-weight: 300; letter-spacing: -0.02em; }
+  .kpi .l { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  .kpi .h { font-size: 12px; color: var(--muted); }
+  .kpi.red .v { color: var(--critical); } .kpi.green .v { color: var(--good); }
+  .callout { border-radius: 12px; padding: 16px 20px; margin: 18px 0; border: 1px solid var(--line); background: var(--soft); }
+  .callout.accent { background: var(--accent-soft); border-color: #dcd7fb; }
+  .callout.red { background: var(--critical-soft); border-color: #f6caca; }
+  .callout.green { background: var(--good-soft); border-color: #bfe5c5; }
+  .callout.warn { background: var(--warn-soft); border-color: #fbd5c0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h4 { margin: 0 0 6px; font-size: 14.5px; font-weight: 500; }
+  .card p, .card li { font-size: 13.5px; color: #3f3f46; }
+  figure { margin: 18px 0 8px; }
+  figure img { width: 100%; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 14px 0; }
+  th { text-align: left; font-weight: 500; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding: 8px 10px; }
+  td { border-bottom: 1px solid var(--line); padding: 9px 10px; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11.5px; border: 1px solid var(--line); white-space: nowrap; }
+  .pill.red { background: var(--critical-soft); border-color: #f6caca; color: var(--critical); }
+  .pill.dark { background: #18181b; color: #fff; border-color: #18181b; }
+  .pill.green { background: var(--good-soft); border-color: #bfe5c5; color: var(--good); }
+  .pill.warn { background: var(--warn-soft); border-color: #fbd5c0; color: var(--warn); }
+  .pill.accent { background: var(--accent-soft); border-color: #dcd7fb; color: #5b4bd6; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps li { counter-increment: s; position: relative; padding-left: 40px; margin: 12px 0; }
+  .steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: #18181b; color: #fff; font-size: 12.5px; display: flex; align-items: center; justify-content: center; font-weight: 500; }
+  .timeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 18px 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .timeline > div { padding: 14px 16px; border-right: 1px solid var(--line); }
+  .timeline > div:last-child { border-right: 0; }
+  .timeline .w { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); font-weight: 500; }
+  .timeline h4 { margin: 4px 0 6px; font-size: 14px; font-weight: 500; }
+  .timeline ul { font-size: 12.5px; padding-left: 16px; color: #3f3f46; }
+  .toc { columns: 2; font-size: 14px; }
+  .toc div { break-inside: avoid; padding: 3px 0; }
+  .footer-note { font-size: 12px; color: var(--faint); text-align: center; margin-top: 8px; }
+
+  @page { size: Letter; margin: 0.45in; }
+  @media print {
+    body { background: #fff; font-size: 12.5px; }
+    .doc { padding: 0; max-width: none; }
+    .page { border: 0; border-radius: 0; padding: 0; margin: 0; page-break-after: always; break-after: page; }
+    .page:last-child { page-break-after: auto; break-after: auto; }
+    .cover { min-height: 9.9in; }
+    .cover h1 { margin-top: 2.2in; }
+    figure, .card, .callout, table, .timeline, .kpis, .keep { break-inside: avoid; }
+    figure { margin: 10px 0 4px; }
+    figure img { width: auto; max-width: 100%; max-height: 3.55in; margin: 0 auto; }
+    figure.tall img { max-height: 4.6in; }
+    figure.short img { max-height: 3.05in; }
+    .grid2 figure img { max-height: 2.6in; }
+    figcaption { font-size: 10.5px; margin-top: 5px; }
+    h3 { margin: 16px 0 6px; }
+    p { margin: 7px 0; }
+    .kpis { margin: 14px 0; }
+    .kpi .v { font-size: 24px; }
+    .page { font-size: 12px; }
+    h2, h3 { break-after: avoid; }
+    a { color: var(--accent); }
+    .noprint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<!-- ============ COVER ============ -->
+<section class="page cover">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#3f3f46" stroke-width="1.2"><circle cx="12" cy="12" r="9.5"/><path d="M12 2.5c3 3 3 16 0 19M12 2.5c-3 3-3 16 0 19M2.5 12h19M4.5 7h15M4.5 17h15"/></svg>
+    <span style="font-weight:300">chiron<span class="dot">.</span></span>
+    <span class="faint" style="font-size:14px;margin-left:8px">by Taller</span>
+  </div>
+  <div class="eyebrow" style="margin-top:140px">Proposal · Pilot</div>
+  <h1 style="margin-top:12px">Stop the vulnerabilities that are breaking companies, and prove it to auditors.</h1>
+  <div class="for">Exploited-vulnerability remediation and delivery intelligence for <strong style="color:var(--ink)">CVS Health</strong> engineering and security teams.</div>
+  <div style="margin-top:28px">
+    <span class="tag">🔥 CISA Known Exploited Vulnerabilities</span>
+    <span class="tag">📈 EPSS exploit prediction</span>
+    <span class="tag">🛠 AI-drafted fix PRs, human-approved</span>
+    <span class="tag">🔗 Jira work orders ⇄ code</span>
+  </div>
+  <div class="cover-meta">
+    <div><div class="eyebrow">Prepared by</div>Taller · Hackathon 2026 team</div>
+    <div><div class="eyebrow">Date</div>November 27, 2026</div>
+    <div><div class="eyebrow">Status</div>Working prototype, validated on live GitHub + Jira</div>
+  </div>
+</section>
+
+<!-- ============ EXECUTIVE SUMMARY ============ -->
+<section class="page">
+  <div class="eyebrow">01 · Executive summary</div>
+  <h2>One question, answered in minutes: “Are we exposed to what attackers are exploiting today, and is someone fixing it?”</h2>
+  <p class="lead">When Log4Shell hit, many enterprises spent <strong>weeks</strong> finding every affected application. At CVS Health's scale, the hard part is no longer finding vulnerabilities. Scanners report thousands. The hard part is knowing <strong>which few are being exploited right now</strong>, <strong>who owns them</strong>, <strong>whether a fix is in flight</strong>, and <strong>proving remediation timelines</strong> to auditors.</p>
+  <p><strong>Chiron</strong> is an agent built for that. It connects to GitHub and Jira, maps every repository's dependencies, cross-references them with the U.S. government's list of <em>actively exploited</em> vulnerabilities (CISA KEV) and exploit-probability scores (EPSS), and turns each risk into a fix. It drafts a pull request or issue that a human approves, then tracks the work against Jira work orders until it's done.</p>
+
+  <div class="kpis">
+    <div class="kpi"><div class="l">Built and validated in</div><div class="v">1 day</div><div class="h">hackathon prototype, real systems</div></div>
+    <div class="kpi"><div class="l">Scale test</div><div class="v">148</div><div class="h">repos · 14,231 dependencies crawled</div></div>
+    <div class="kpi red"><div class="l">Exploited CVEs tracked</div><div class="v">1,805</div><div class="h">CISA KEV, refreshed hourly</div></div>
+    <div class="kpi green"><div class="l">One PR fixed</div><div class="v">8</div><div class="h">Log4j advisories incl. Log4Shell</div></div>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><h4>Prioritize what matters</h4><p>Findings are ranked by <strong>real-world exploitation</strong> (KEV, ransomware use, EPSS) before severity, which cuts alert fatigue down to the handful that matter this week.</p></div>
+    <div class="card"><h4>Fix, don't just flag</h4><p>Claude drafts the PR or issue: one upgrade that clears every advisory on a package, with diff and test plan. <strong>A human approves before anything is posted.</strong></p></div>
+    <div class="card"><h4>Prove it</h4><p>Every risk is tied to a repo, an owner and a Jira work order, with timestamps. That builds the evidence trail for HIPAA Security Rule risk management, HITRUST and SOC 2 reviews.</p></div>
+  </div>
+
+  <div class="callout accent" style="margin-top:22px">
+    <strong>Our ask:</strong> a <strong>6-week, read-only pilot</strong> on one CVS Health business unit (50–200 repositories), deployed in a CVS-controlled environment. Success is measured on time-to-remediate for exploited vulnerabilities, noise reduction, and work-order coverage (details in §07).
+  </div>
+
+  <h3 class="noprint">Contents</h3>
+  <div class="toc noprint">
+    <div>01 · Executive summary</div><div>02 · The problem at enterprise scale</div><div>03 · What Chiron does</div><div>04 · Proof: what we built and ran</div>
+    <div>05 · How CVS Health would use it</div><div>06 · Security, privacy & deployment</div><div>07 · Pilot proposal</div><div>08 · Honest limitations & roadmap</div>
+    <div>09 · Live links (code, GitHub, Jira boards)</div><div>A · Data sources</div><div>B · Architecture</div><div>C · References</div>
+  </div>
+</section>
+
+<!-- ============ PROBLEM ============ -->
+<section class="page">
+  <div class="eyebrow">02 · The problem</div>
+  <h2>Thousands of findings, a handful of real threats, and no single view</h2>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card"><h4>1 · Noise hides the real threats</h4><p>In our scale test, one organization of 148 repositories produced <strong>4,636 vulnerable-dependency findings</strong>. Only a small fraction of published CVEs are ever exploited in the wild (CISA's catalog lists about 1,800 out of hundreds of thousands). Teams need the ones attackers are using <em>now</em>, not a longer list.</p></div>
+    <div class="card"><h4>2 · “Are we affected?” takes days</h4><p>When a new exploited CVE lands (Log4Shell, Spring4Shell, HTTP/2 Rapid Reset), answering it means searching manifests across hundreds of repositories and teams by hand.</p></div>
+    <div class="card"><h4>3 · Risk and delivery live in different tools</h4><p>Security findings sit in scanners, work in Jira, fixes in GitHub. Nobody sees which risky repo has a ticket, an owner and an open PR, or which ones are stuck.</p></div>
+    <div class="card"><h4>4 · Auditors want evidence, not intentions</h4><p>Healthcare compliance frameworks expect documented, timely remediation of known vulnerabilities. Producing “time-to-fix for exploited CVEs per business unit” is usually a manual spreadsheet exercise.</p></div>
+  </div>
+  <div class="callout red">
+    <strong>Why exploited vulnerabilities specifically.</strong> CISA's Known Exploited Vulnerabilities catalog lists CVEs with <em>confirmed in-the-wild exploitation</em>, flags those used in <strong>ransomware campaigns</strong>, and sets a remediation deadline. U.S. federal agencies must fix them under Binding Operational Directive 22-01, and much of the private sector uses the list as its “must fix first” baseline. Healthcare is one of the most ransomware-targeted sectors.
+  </div>
+  <p class="muted" style="font-size:13px">Chiron is designed to complement CVS Health's existing scanners (e.g. GitHub Advanced Security, Snyk), not replace them. It adds the exploitation context, ownership, fix automation and delivery tracking on top.</p>
+</section>
+
+<!-- ============ WHAT CHIRON DOES ============ -->
+<section class="page">
+  <div class="eyebrow">03 · What Chiron does</div>
+  <h2>From “breaking companies now” to a merged fix, in one place</h2>
+  <p>The overview opens with exploited vulnerabilities that affect <em>this</em> organization, then the projects, delivery health and Claude cost.</p>
+  <figure class="short"><img src="img/overview.png" alt="Chiron organization overview" /><figcaption>Organization overview. The top row shows exploited-in-the-wild CVEs matched to repositories (Log4Shell with ransomware use, HTTP/2 Rapid Reset), followed by Project & Tech groups that Claude builds automatically.</figcaption></figure>
+
+  <h3>Threat radar: what's breaking companies, and whether it hits you</h3>
+  <p>Every exploited CVE in the stacks the organization uses (Java, PHP, Node/JS, Go, Python, Ruby, Rust) is checked against every manifest and lockfile. Each one gets one of three verdicts: <span class="pill red">N repos affected</span> with fix buttons, <span class="pill warn">Check runtime</span> for language-runtime CVEs (e.g. PHP itself), or <span class="pill green">Not affected</span>. That last one is evidence too.</p>
+  <figure class="short"><img src="img/radar.png" alt="Threat radar" /><figcaption>“Breaking companies now”: CISA KEV entries with ransomware flag, EPSS probability and CISA deadline (red when overdue), matched to the exact repository, package and manifest.</figcaption></figure>
+</section>
+
+<section class="page">
+  <div class="eyebrow">03 · What Chiron does (continued)</div>
+  <h3 style="margin-top:0">One-click remediation with a human in the loop</h3>
+  <p>Chiron computes the <strong>smallest safe upgrade that clears every advisory on a package</strong>. It stays within the installed major version to avoid surprise breaking changes. Claude drafts the PR description (summary, vulnerabilities resolved, test plan, follow-ups). The engineer reviews and edits before Chiron creates the branch, commits the change and opens a <strong>draft</strong> PR.</p>
+  <figure class="tall"><img src="img/pr-modal.png" alt="Open PR confirm window" /><figcaption>Confirm window: one change to <span class="mono">go.mod</span> resolves <strong>30 advisories</strong> including HTTP/2 Rapid Reset (CVE-2023-44487). The diff, target version and Claude-drafted body are all visible before anything is posted.</figcaption></figure>
+  <figure><img src="img/github-pr.png" alt="Draft PR on GitHub" /><figcaption>The result on GitHub (live): a draft PR upgrading <span class="mono">log4j-core</span> 2.14.1 → 2.25.4 that resolves Log4Shell and 7 related advisories in one reviewed change.</figcaption></figure>
+</section>
+
+<section class="page">
+  <div class="eyebrow">03 · What Chiron does (continued)</div>
+  <h3 style="margin-top:0">Work orders ⇄ code: delivery visibility per project</h3>
+  <p>Chiron links Jira tickets to the pull requests that implement them, using keys in PR titles, branches and descriptions. Each project gets a board in Chiron's execution layout, with every linked PR's review and CI state. An in-progress ticket with an open, ready PR moves to <em>In Review</em> automatically.</p>
+  <figure><img src="img/work-orders.png" alt="Work Orders board" /><figcaption>Project Work Orders board (live Jira data): PR coverage, open PRs without a ticket, and in-flight tickets without a PR.</figcaption></figure>
+  <div class="grid2">
+    <figure><img src="img/gaps.png" alt="Gaps" /><figcaption>Gaps: work happening without a ticket, and tickets “in progress” with no code.</figcaption></figure>
+    <figure><img src="img/repo.png" alt="Repository dashboard" /><figcaption>Repository dashboard: PR review/CI state, throughput, stack, Jira and vulnerabilities in one view.</figcaption></figure>
+  </div>
+</section>
+
+<section class="page">
+  <div class="eyebrow">03 · What Chiron does (continued)</div>
+  <h3 style="margin-top:0">Chiron chat: ask the organization a question</h3>
+  <p>Leaders and engineers can ask in plain language. Claude answers from the crawled data using read-only tools, and never guesses.</p>
+  <figure><img src="img/chat.png" alt="Chiron chat" /><figcaption>“What is being exploited in the wild that affects us, and what should we fix first?” Chiron answers with a prioritized plan: Log4j first (ransomware, EPSS 99.99%), then Rapid Reset, then a PHP runtime check before CISA's deadline.</figcaption></figure>
+  <h3>The agent</h3>
+  <p>One run crawls GitHub and Jira end to end. Each step is visible: repositories and PRs, dependency manifests, Jira, work-order linking, vulnerability matching (OSV), advisory feed, threat intel (CISA KEV + EPSS), and Project & Tech grouping.</p>
+  <figure><img src="img/agent.png" alt="Agent console" /><figcaption>Agent console with live pipeline and log. The same agent runs headless from a CLI or on a schedule.</figcaption></figure>
+</section>
+
+<!-- ============ PROOF ============ -->
+<section class="page">
+  <div class="eyebrow">04 · Proof</div>
+  <h2>What we built and ran, on real systems</h2>
+  <p>Everything below ran against live GitHub, Jira Cloud and public vulnerability databases. None of it is mocked.</p>
+  <table>
+    <tr><th style="width:30%">Test</th><th>Result</th></tr>
+    <tr><td><strong>Scale crawl</strong><br><span class="muted">public org <span class="mono">snyk-labs</span></span></td><td>148 repositories · 1,693 PRs · 14,231 dependencies across 7 ecosystems · 4,636 findings · Claude grouped repos into 6 product projects. About $0.22 of Claude usage.</td></tr>
+    <tr><td><strong>Demo organization</strong><br><span class="muted">6 services: Java, PHP, Go, Node, Python</span></td><td>187 findings, 18 critical, <strong>3 actively exploited</strong> (Log4Shell ×2 with ransomware use, HTTP/2 Rapid Reset) plus 2 PHP-runtime CVEs flagged for verification.</td></tr>
+    <tr><td><strong>Remediation on GitHub</strong></td><td>Opened a Claude-drafted issue (labelled <span class="mono">security</span>) and draft PRs. The <span class="mono">log4j-core</span> PR bumps a Maven property and resolves <strong>8 advisories at once</strong>. Finding statuses updated automatically and survive re-crawls.</td></tr>
+    <tr><td><strong>Jira Cloud</strong></td><td>Crawled 6 live projects / 67 tickets with active sprints. 6 tickets linked to their PRs. Language-independent: it handled a Spanish-language Jira site.</td></tr>
+    <tr><td><strong>Threat intel</strong></td><td>CISA KEV catalog v2026.11.25 (1,805 CVEs), EPSS scores for 624 CVEs dated the same day, and 85 exploited CVEs mapped to open-source packages. First sync about 40s, then incremental.</td></tr>
+    <tr><td><strong>Quality</strong></td><td>24 unit tests (manifest parsers, version comparison incl. Maven 4-part versions, range matching, PR bumpers, threat-intel matching), typecheck, lint and production build all pass.</td></tr>
+  </table>
+  <div class="callout green"><strong>What the one-day build demonstrates:</strong> an AI agent that <em>acts</em> on CVS-style systems (GitHub, Jira) safely, with reviewable output, idempotent re-runs and an audit-friendly state model. That is the hard part to get right. Hardening it for an enterprise rollout is well-understood engineering (§08).</div>
+</section>
+
+<!-- ============ HOW CVS USES IT ============ -->
+<section class="page">
+  <div class="eyebrow">05 · How CVS Health would use it</div>
+  <h2>Four teams, one source of truth</h2>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h4>🛡 CISO office & Application Security</h4><ul><li>Org-wide answer to “are we exposed to <em>this</em> CVE?” within an hour of CISA publishing it</li><li>Exploited-first prioritization across every business unit</li><li>Overdue-vs-CISA-deadline tracking for executive reporting</li></ul></div>
+    <div class="card"><h4>🧑‍💻 Engineering leaders & product teams</h4><ul><li>Per-project Work Orders board: tickets, PRs, review/CI state, gaps</li><li>Ready-to-merge fix PRs instead of tickets that say “upgrade X”</li><li>One upgrade per package, not one PR per advisory</li></ul></div>
+    <div class="card"><h4>📋 Compliance, risk & audit</h4><ul><li>Time-to-remediate for exploited / critical vulnerabilities, per business unit</li><li>Timestamped trail: detected → ticket → PR → merged</li><li>Evidence for HIPAA Security Rule risk management, HITRUST and SOC 2 reviews</li></ul></div>
+    <div class="card"><h4>🤖 AI engineers (Chiron platform)</h4><ul><li>“Project & Tech” map showing where help is needed</li><li>Context for agents: code, work orders and risk in one graph</li><li>Natural-language questions via Chiron chat</li></ul></div>
+  </div>
+
+  <h3>A day in the life: the next Log4Shell</h3>
+  <ol class="steps">
+    <li><strong>09:10.</strong> CISA adds a new Java library CVE to KEV, marked as used in ransomware.</li>
+    <li><strong>09:40.</strong> Chiron's hourly refresh maps it to the affected package and versions, scans every repository, and flags the affected services across business units on the threat radar.</li>
+    <li><strong>09:45.</strong> Owners are visible from the Project & Tech map. Chiron drafts one upgrade PR per affected repo plus a Jira-linked issue. Engineers review and approve.</li>
+    <li><strong>Same day.</strong> PRs run through CVS Health's normal CI and review. Work Orders boards show which are in review, which are blocked and which teams have no ticket.</li>
+    <li><strong>Afterwards.</strong> The compliance report shows detection-to-merge time for each service, ready for the audit file.</li>
+  </ol>
+</section>
+
+<!-- ============ SECURITY ============ -->
+<section class="page">
+  <div class="eyebrow">06 · Security, privacy & deployment</div>
+  <h2>Designed for a healthcare enterprise, honest about what's built today</h2>
+  <div class="callout accent"><strong>Data minimization by design.</strong> Chiron reads <em>dependency manifests and repository/PR/ticket metadata</em>. It does <strong>not</strong> send source code or any patient data (PHI) to the AI model. The model only sees advisory facts, package names/versions and the proposed diff to a manifest file.</div>
+  <table>
+    <tr><th style="width:28%">Control</th><th style="width:36%">Prototype today</th><th>Pilot-ready (proposed)</th></tr>
+    <tr><td>Deployment</td><td>Local single-user app, SQLite</td><td>Container in CVS Health's cloud tenant, Postgres, no outbound data except allow-listed feeds</td></tr>
+    <tr><td>GitHub access</td><td>Personal token</td><td>GitHub App with least-privilege, <strong>read-only by default</strong>. Write access enabled per repo for PRs.</td></tr>
+    <tr><td>Identity</td><td>None</td><td>SSO (SAML/OIDC) and role-based access (viewer, approver, admin)</td></tr>
+    <tr><td>AI model</td><td>Anthropic API (Claude)</td><td>Claude via CVS Health's approved cloud (e.g. AWS Bedrock / Azure) under existing agreements, or disabled (template mode)</td></tr>
+    <tr><td>Human approval</td><td><span class="pill green">Built</span> Every issue/PR previewed and confirmed</td><td>Plus approver roles and optional two-person rule</td></tr>
+    <tr><td>Audit log</td><td>Activity feed</td><td>Immutable log of every agent action and approval, exportable</td></tr>
+    <tr><td>Change safety</td><td>Draft PRs, manifest-only edits</td><td>PRs run CVS CI; findings close only after merge + rescan</td></tr>
+  </table>
+  <p class="muted" style="font-size:13px">Data sources are all public, authoritative and free: CISA KEV, FIRST.org EPSS, GitHub Advisory Database and OSV.dev (Appendix A).</p>
+  <div class="noprint"><h3>Data sources</h3>
+  <table>
+    <tr><th>Source</th><th>Maintainer</th><th>Used for</th></tr>
+    <tr><td>CISA KEV</td><td>U.S. Cybersecurity & Infrastructure Security Agency</td><td>Exploited-in-the-wild CVEs, ransomware use, fix deadlines</td></tr>
+    <tr><td>EPSS</td><td>FIRST.org</td><td>Daily 30-day exploitation probability</td></tr>
+    <tr><td>GitHub Advisory Database</td><td>GitHub</td><td>CVE → package/version mapping, advisory feed</td></tr>
+    <tr><td>OSV.dev</td><td>Google (open source)</td><td>Matching every dependency version to known vulnerabilities</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ PILOT ============ -->
+<section class="page">
+  <div class="eyebrow">07 · Pilot proposal</div>
+  <h2>6 weeks, one business unit, measurable outcomes</h2>
+  <div class="timeline">
+    <div><div class="w">Weeks 1–2</div><h4>Harden & deploy</h4><ul><li>Container + Postgres in CVS tenant</li><li>GitHub App (read-only), SSO</li><li>Model via approved provider or off</li></ul></div>
+    <div><div class="w">Week 3</div><h4>Connect & baseline</h4><ul><li>50–200 repos + Jira projects</li><li>Import existing scanner findings</li><li>Baseline metrics captured</li></ul></div>
+    <div><div class="w">Weeks 4–5</div><h4>Operate</h4><ul><li>Hourly exploited-CVE radar</li><li>Fix PRs on opted-in repos</li><li>Weekly review with AppSec</li></ul></div>
+    <div><div class="w">Week 6</div><h4>Report</h4><ul><li>Before/after metrics</li><li>Compliance evidence sample</li><li>Go / no-go for rollout</li></ul></div>
+  </div>
+  <h3>Success metrics</h3>
+  <table>
+    <tr><th>Metric</th><th>How we measure it</th></tr>
+    <tr><td>Time-to-remediate exploited (KEV) vulnerabilities</td><td>Detection → merged fix, vs. baseline</td></tr>
+    <tr><td>Noise reduction</td><td>Findings needing action this week (exploited / high-EPSS) vs. raw scanner volume</td></tr>
+    <tr><td>Fix throughput</td><td>Advisories closed per merged PR, and PR acceptance rate</td></tr>
+    <tr><td>Work-order coverage</td><td>% of in-flight tickets with a linked PR · open PRs without a ticket</td></tr>
+    <tr><td>Time to answer “are we affected?”</td><td>From CISA publication to org-wide exposure list</td></tr>
+  </table>
+  <h3>What we need from CVS Health</h3>
+  <ul>
+    <li>An executive sponsor in AppSec or engineering, plus one business unit willing to participate</li>
+    <li>A GitHub App installation (read-only to start) and Jira API access for the pilot scope</li>
+    <li>A hosting environment and the approved AI provider path (or approval to run in template mode)</li>
+    <li>30 minutes a week with an AppSec lead and an engineering manager</li>
+  </ul>
+</section>
+
+<!-- ============ LIMITATIONS ============ -->
+<section class="page">
+  <div class="eyebrow">08 · Honest limitations & roadmap</div>
+  <h2>What a one-day prototype does not do yet</h2>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card"><h4>Coverage</h4><ul><li>Ecosystems: npm, Composer, Go, Maven, PyPI, RubyGems, Cargo. <strong>Not yet:</strong> Gradle, yarn/pnpm lockfiles, NuGet/.NET, container images</li><li>Language-runtime CVEs (e.g. PHP itself) are flagged for manual check. Runtime versions aren't read from Dockerfiles/CI yet.</li><li>No reachability analysis (whether vulnerable code is actually called)</li></ul></div>
+    <div class="card"><h4>Fix automation</h4><ul><li>Edits manifests and doesn't regenerate lockfiles yet. The PR asks reviewers to run <span class="mono">npm install</span> / <span class="mono">go mod tidy</span>.</li><li>Doesn't run tests itself. It relies on the repo's CI.</li><li>Findings close on re-scan, not yet on merge events.</li></ul></div>
+    <div class="card"><h4>Enterprise readiness</h4><ul><li>Single-user, no SSO/RBAC, personal token (see §06 for the pilot plan)</li><li>Full re-crawls. Webhook-driven incremental sync is needed for thousands of repos.</li><li>Limited automated tests on crawler and integrations</li></ul></div>
+    <div class="card"><h4>Positioning</h4><ul><li>Scanning, auto-fix PRs and Jira linking each exist in other tools. Chiron's value is <strong>combining exploitation context, ownership, fixes and delivery tracking</strong>, and producing audit evidence.</li><li>Pilot should ingest CVS Health's existing scanner results rather than compete with them.</li></ul></div>
+  </div>
+  <h3>Roadmap after the pilot</h3>
+  <table>
+    <tr><th>Next</th><th>Why</th></tr>
+    <tr><td>Ingest GitHub Advanced Security / Snyk findings</td><td>Build on CVS Health's existing investment, with one view</td></tr>
+    <tr><td>Lockfile regeneration + CI-verified PRs</td><td>Merge-ready fixes, fewer human steps</td></tr>
+    <tr><td>Runtime detection (Dockerfiles, CI, base images)</td><td>Turn “check PHP runtime” into confirmed hits</td></tr>
+    <tr><td>Compliance report export (PDF/CSV) by business unit</td><td>Audit evidence on demand</td></tr>
+    <tr><td>Webhooks + scheduled agent runs</td><td>Real-time at enterprise scale</td></tr>
+    <tr><td>Reachability & SBOM (CycloneDX/SPDX) export</td><td>Fewer false positives, and supply-chain transparency</td></tr>
+  </table>
+</section>
+
+<!-- ============ LINKS ============ -->
+<section class="page">
+  <div class="eyebrow">09 · Live links</div>
+  <h2>Everything in this proposal is live. Open it.</h2>
+
+  <h3>Source code</h3>
+  <table>
+    <tr><th style="width:30%">What</th><th>Link</th></tr>
+    <tr><td>Chiron prototype (agent + web app)</td><td><a href="https://github.com/EUFrancoPerez/taller-hackathon-2026">github.com/EUFrancoPerez/taller-hackathon-2026</a></td></tr>
+    <tr><td>Setup &amp; demo script</td><td><a href="https://github.com/EUFrancoPerez/taller-hackathon-2026#readme">README</a></td></tr>
+  </table>
+
+  <h3>Demo GitHub organization</h3>
+  <p class="muted" style="font-size:13px">Isolated test org: <a href="https://github.com/throwaway-hackathon-2026">github.com/throwaway-hackathon-2026</a>. Repositories are intentionally pinned to outdated, vulnerable dependencies.</p>
+  <table>
+    <tr><th style="width:20%">Repository</th><th style="width:20%">Stack</th><th>Vulnerable dependencies seeded</th></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/shop-api">shop-api</a></td><td>Node.js / Express</td><td class="mono" style="font-size:11px">lodash 4.17.15, axios 0.21.0, express 4.17.1, jsonwebtoken 8.5.1</td></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/shop-web">shop-web</a></td><td>JavaScript</td><td class="mono" style="font-size:11px">minimist 1.2.0, node-fetch 2.6.0</td></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/billing-service">billing-service</a></td><td>Java / Maven</td><td class="mono" style="font-size:11px">log4j-core 2.14.1, jackson-databind 2.9.8, spring-core 5.3.17</td></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/legacy-portal">legacy-portal</a></td><td>PHP / Composer</td><td class="mono" style="font-size:11px">guzzle 7.4.0, laravel/framework 8.0.0</td></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/gateway">gateway</a></td><td>Go</td><td class="mono" style="font-size:11px">gin 1.6.0, golang.org/x/net (2021), jwt-go 3.2.0</td></tr>
+    <tr><td><a href="https://github.com/throwaway-hackathon-2026/ml-scoring">ml-scoring</a></td><td>Python</td><td class="mono" style="font-size:11px">requests 2.19.0, PyYAML 5.3, Jinja2 2.10, flask 1.0</td></tr>
+  </table>
+
+  <h3>Evidence: actions Chiron took on GitHub</h3>
+  <table>
+    <tr><th style="width:30%">Action</th><th>Link</th></tr>
+    <tr><td>Draft PR: Log4Shell + 7 advisories in one upgrade</td><td><a href="https://github.com/throwaway-hackathon-2026/billing-service/pull/4">billing-service#4</a>: log4j-core 2.14.1 → 2.25.4 (Maven property bump)</td></tr>
+    <tr><td>Draft PR: lodash upgrade</td><td><a href="https://github.com/throwaway-hackathon-2026/shop-api/pull/5">shop-api#5</a>: lodash 4.17.15 → 4.18.0</td></tr>
+    <tr><td>Security issue (Claude-drafted)</td><td><a href="https://github.com/throwaway-hackathon-2026/billing-service/issues/3">billing-service#3</a>: [CRITICAL] Remediate Log4Shell</td></tr>
+  </table>
+
+  <div class="keep">
+  <h3>Jira Cloud: projects and boards</h3>
+  <p class="muted" style="font-size:13px">Site: <a href="https://perezfrancoezequiel94.atlassian.net">perezfrancoezequiel94.atlassian.net</a>. <strong>Private workspace:</strong> viewers need an invitation (access on request).</p>
+  <table>
+    <tr><th style="width:9%">Key</th><th style="width:24%">Project</th><th style="width:22%">Board</th><th style="width:18%">Repos</th><th>Linked work orders</th></tr>
+    <tr><td><span class="mono">SHOP</span></td><td>Shop Platform</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/c/projects/SHOP/boards/7">Board #7</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/SHOP">project</a></td><td class="muted">shop-api, shop-web</td><td class="mono" style="font-size:11px">SHOP-12 ⇄ shop-api#1 · SHOP-15 ⇄ shop-web#1</td></tr>
+    <tr><td><span class="mono">BILL</span></td><td>Billing</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/c/projects/BILL/boards/8">Board #8</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/BILL">project</a></td><td class="muted">billing-service</td><td class="mono" style="font-size:11px">BILL-7 ⇄ billing-service#1</td></tr>
+    <tr><td><span class="mono">GW</span></td><td>API Gateway</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/c/projects/GW/boards/9">Board #9</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/GW">project</a></td><td class="muted">gateway</td><td class="mono" style="font-size:11px">GW-3 ⇄ gateway#1</td></tr>
+    <tr><td><span class="mono">PORT</span></td><td>Legacy Portal</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/c/projects/PORT/boards/10">Board #10</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/PORT">project</a></td><td class="muted">legacy-portal</td><td class="mono" style="font-size:11px">PORT-9 ⇄ legacy-portal#1</td></tr>
+    <tr><td><span class="mono">DATA</span></td><td>Data &amp; ML</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/c/projects/DATA/boards/11">Board #11</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/DATA">project</a></td><td class="muted">ml-scoring</td><td class="mono" style="font-size:11px">DATA-4 ⇄ ml-scoring#1</td></tr>
+    <tr><td><span class="mono">SCRUM</span></td><td>Hackaton 2026 (existing team project)</td><td><a href="https://perezfrancoezequiel94.atlassian.net/jira/software/projects/SCRUM/boards/1">Board #1</a> · <a href="https://perezfrancoezequiel94.atlassian.net/browse/SCRUM">project</a></td><td class="muted">n/a</td><td class="mono" style="font-size:11px">n/a</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ============ APPENDIX ============ -->
+<section class="page">
+  <div class="eyebrow">Appendix A · Data sources</div>
+  <table>
+    <tr><th>Source</th><th>Endpoint used</th><th>Refresh</th></tr>
+    <tr><td>CISA KEV</td><td class="mono">cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json</td><td>Hourly check, updated by CISA several times a week</td></tr>
+    <tr><td>EPSS (FIRST.org)</td><td class="mono">api.first.org/data/v1/epss?cve=…</td><td>Daily scores</td></tr>
+    <tr><td>GitHub Advisory Database</td><td class="mono">api.github.com/advisories?cve_id=… · ?ecosystem=…</td><td>Cached per CVE, incremental</td></tr>
+    <tr><td>OSV.dev</td><td class="mono">api.osv.dev/v1/querybatch · /v1/vulns/{id}</td><td>Every agent run</td></tr>
+  </table>
+  <p class="muted" style="font-size:13px">Human-readable catalogs: cisa.gov/known-exploited-vulnerabilities-catalog · first.org/epss · github.com/advisories · osv.dev</p>
+
+  <hr />
+  <div class="eyebrow">Appendix B · Architecture</div>
+  <div class="grid2" style="margin-top:12px">
+    <div class="card"><h4>Agent pipeline</h4><ol style="font-size:13.5px;margin:6px 0 0;padding-left:18px">
+      <li>GitHub: repos, PRs (review + CI state), issues</li>
+      <li>Manifests & lockfiles → dependencies (7 ecosystems)</li>
+      <li>Jira Cloud: projects, sprints, tickets</li>
+      <li>Work-order linking (Jira keys ⇄ PRs)</li>
+      <li>Vulnerability matching (OSV + GitHub advisories)</li>
+      <li>Threat intel: CISA KEV, EPSS, CVE → package mapping</li>
+      <li>Project & Tech grouping (Claude structured output)</li></ol></div>
+    <div class="card"><h4>Platform</h4><ul style="font-size:13.5px">
+      <li>Next.js web app + API (TypeScript)</li>
+      <li>SQLite today, Postgres for pilot</li>
+      <li>Claude (Anthropic) for grouping, PR/issue drafting and chat, with refusal fallback and cost tracking</li>
+      <li>Remediation engine: manifest bumpers for npm (incl. overrides), Maven (incl. properties), Go modules, Composer, pip</li>
+      <li>Idempotent crawls. Finding statuses persist across runs.</li></ul></div>
+  </div>
+
+  <hr />
+  <div class="eyebrow">Appendix C · References</div>
+  <table>
+    <tr><th style="width:32%">Reference</th><th>Link</th></tr>
+    <tr><td>CISA Known Exploited Vulnerabilities catalog</td><td><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">cisa.gov/known-exploited-vulnerabilities-catalog</a></td></tr>
+    <tr><td>CISA KEV data feed (JSON, used by Chiron)</td><td><a href="https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json">cisa.gov/…/known_exploited_vulnerabilities.json</a></td></tr>
+    <tr><td>CISA Binding Operational Directive 22-01</td><td><a href="https://www.cisa.gov/news-events/directives/bod-22-01-reducing-significant-risk-known-exploited-vulnerabilities">cisa.gov/…/bod-22-01-reducing-significant-risk-known-exploited-vulnerabilities</a></td></tr>
+    <tr><td>EPSS: Exploit Prediction Scoring System (FIRST.org)</td><td><a href="https://www.first.org/epss/">first.org/epss</a> · API: <a href="https://api.first.org/epss/">api.first.org/epss</a></td></tr>
+    <tr><td>GitHub Advisory Database</td><td><a href="https://github.com/advisories">github.com/advisories</a> · API: <a href="https://docs.github.com/en/rest/security-advisories/global-advisories">docs.github.com/…/global-advisories</a></td></tr>
+    <tr><td>OSV.dev: open source vulnerability database</td><td><a href="https://osv.dev">osv.dev</a> · API: <a href="https://google.github.io/osv.dev/api/">google.github.io/osv.dev/api</a></td></tr>
+    <tr><td>NIST National Vulnerability Database</td><td><a href="https://nvd.nist.gov">nvd.nist.gov</a></td></tr>
+    <tr><td>Log4Shell (CVE-2021-44228)</td><td><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-44228">nvd.nist.gov/vuln/detail/CVE-2021-44228</a></td></tr>
+    <tr><td>Log4j follow-up (CVE-2021-45046)</td><td><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-45046">nvd.nist.gov/vuln/detail/CVE-2021-45046</a></td></tr>
+    <tr><td>HTTP/2 Rapid Reset (CVE-2023-44487)</td><td><a href="https://nvd.nist.gov/vuln/detail/CVE-2023-44487">nvd.nist.gov/vuln/detail/CVE-2023-44487</a></td></tr>
+    <tr><td>HIPAA Security Rule (HHS)</td><td><a href="https://www.hhs.gov/hipaa/for-professionals/security/index.html">hhs.gov/hipaa/for-professionals/security</a></td></tr>
+  </table>
+  <p class="footer-note" style="margin-top:40px">Chiron by Taller · Hackathon 2026 prototype · All screenshots are from the working application against live GitHub, Jira Cloud and public vulnerability data. Demo repositories are an isolated test organization with intentionally outdated dependencies.</p>
+</section>
+
+</div>
+</body>
+</html>

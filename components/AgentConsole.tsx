@@ -13,6 +13,7 @@ const PHASES = [
   { key: "work-orders", label: "Link work orders" },
   { key: "vulnerabilities", label: "Match vulnerabilities (OSV)" },
   { key: "advisories", label: "Advisory feed" },
+  { key: "threat-intel", label: "Threat intel (CISA KEV + EPSS)" },
   { key: "grouping", label: "Project & Tech grouping" },
 ];
 
@@ -142,7 +143,7 @@ export function AgentConsole({ defaultOrg, defaultJira, jiraConfigured, claudeCo
               ["Repos", stats.repos],
               ["Pull requests", stats.pullRequests],
               ["Dependencies", stats.dependencies],
-              ["Vulnerable deps", stats.vulnerableDeps],
+              ["Exploited in the wild", stats.exploited],
               ["Issues", stats.issues],
               ["Jira tickets", stats.jiraIssues],
               ["Work-order links", stats.workOrderLinks],

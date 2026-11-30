@@ -1,5 +1,6 @@
 import { db, getSetting } from "./db/client";
 import { inGithubRange } from "./agent/version";
+import { PLATFORM_KEYWORDS } from "./agent/intel";
 
 export const SEV_ORDER = `CASE v.severity WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'MODERATE' THEN 2 WHEN 'LOW' THEN 3 ELSE 4 END`;
 
@@ -122,6 +123,11 @@ export interface FindingRow {
   status: string;
   issue_url: string | null;
   pr_url: string | null;
+  kev_added: string | null;
+  kev_due: string | null;
+  ransomware: number | null;
+  epss: number | null;
+  epss_pct: number | null;
 }
 
 export const getOrg = () => getSetting("github_org");
@@ -235,7 +241,9 @@ export function jiraProjects(projectId?: number) {
     .all(...(projectId ? [projectId] : [])) as { key: string; name: string; url: string; lead: string; source: string; issues: number }[];
 }
 
-export function listFindings(where: { repoId?: number; projectId?: number; ecosystem?: string; severity?: string; status?: string } = {}): FindingRow[] {
+export function listFindings(
+  where: { repoId?: number; projectId?: number; ecosystem?: string; severity?: string; status?: string; exploited?: boolean } = {},
+): FindingRow[] {
   const cond: string[] = ["rv.status != 'dismissed'"];
   const args: unknown[] = [];
   if (where.repoId) {
@@ -254,6 +262,7 @@ export function listFindings(where: { repoId?: number; projectId?: number; ecosy
     cond.push("v.severity = ?");
     args.push(where.severity);
   }
+  if (where.exploited) cond.push("k.cve IS NOT NULL");
   if (where.status) {
     cond.push("rv.status = ?");
     args.push(where.status);
@@ -262,13 +271,16 @@ export function listFindings(where: { repoId?: number; projectId?: number; ecosy
     .prepare(
       `SELECT rv.id, rv.repo_id, r.name AS repo_name, r.full_name, r.project_id, d.ecosystem, d.name AS package, d.version, d.manifest_path, d.direct,
         v.id AS vuln_id, v.ghsa, v.cve, v.summary, v.severity, COALESCE(rv.vulnerable_range, v.vulnerable_range) AS vulnerable_range, COALESCE(rv.fixed_version, v.fixed_version) AS fixed_version,
-        v.published, v.url, rv.status, rv.issue_url, rv.pr_url
+        v.published, v.url, rv.status, rv.issue_url, rv.pr_url,
+        k.date_added AS kev_added, k.due_date AS kev_due, k.ransomware, e.score AS epss, e.percentile AS epss_pct
        FROM repo_vulnerabilities rv
        JOIN repos r ON r.id = rv.repo_id
        JOIN dependencies d ON d.id = rv.dependency_id
        JOIN vulnerabilities v ON v.id = rv.vuln_id
+       LEFT JOIN kev k ON k.cve = v.cve
+       LEFT JOIN epss e ON e.cve = v.cve
        WHERE ${cond.join(" AND ")}
-       ORDER BY ${SEV_ORDER}, v.published DESC, r.name`,
+       ORDER BY (k.cve IS NOT NULL) DESC, COALESCE(k.ransomware, 0) DESC, ${SEV_ORDER}, COALESCE(e.score, 0) DESC, v.published DESC, r.name`,
     )
     .all(...args) as FindingRow[];
 }
@@ -321,6 +333,9 @@ export function orgStats() {
     findings: one("SELECT COUNT(*) c FROM repo_vulnerabilities WHERE status != 'dismissed'"),
     remediating: one("SELECT COUNT(*) c FROM repo_vulnerabilities WHERE status IN ('issue_opened', 'pr_opened')"),
     workOrders: one("SELECT COUNT(DISTINCT jira_key) c FROM work_order_links"),
+    exploited: one(
+      "SELECT COUNT(*) c FROM repo_vulnerabilities rv JOIN vulnerabilities v ON v.id = rv.vuln_id JOIN kev k ON k.cve = v.cve WHERE rv.status != 'dismissed'",
+    ),
   };
 }
 
@@ -398,3 +413,141 @@ export interface LinkedPr {
 }
 
 export const linkedPrs = (j: Pick<JiraRow, "prs">): LinkedPr[] => (j.prs && j.prs !== "[]" ? (JSON.parse(j.prs) as LinkedPr[]) : []);
+
+// ---------------- threat radar ----------------
+
+const LANGUAGE_FOR_PLATFORM: Record<string, string[]> = {
+  PHP: ["PHP", "Hack"],
+  Java: ["Java", "Kotlin", "Scala", "Groovy"],
+  "Node / JS": ["JavaScript", "TypeScript"],
+  Go: ["Go"],
+  Python: ["Python", "Jupyter Notebook"],
+  Ruby: ["Ruby"],
+  Rust: ["Rust"],
+};
+
+export interface RadarAffected {
+  depId: number;
+  repo: string;
+  full_name: string;
+  package: string;
+  version: string;
+  manifest: string;
+  fixed: string | null;
+  findingId: number | null;
+  issueUrl: string | null;
+  prUrl: string | null;
+}
+
+export interface RadarItem {
+  cve: string;
+  vendor: string;
+  product: string;
+  name: string;
+  description: string;
+  date_added: string;
+  due_date: string;
+  ransomware: number;
+  required_action: string;
+  epss: number | null;
+  epss_pct: number | null;
+  /** ecosystem label (PHP, Java, ...) */
+  stack: string | null;
+  /** package = mapped to manifests; runtime = language runtime CVE; product = app/server product not detectable from manifests */
+  kind: "package" | "runtime" | "product";
+  packages: { ecosystem: string; package: string; vulnerable_range: string; fixed_version: string | null; ghsa: string }[];
+  affected: RadarAffected[];
+  /** platform CVEs (PHP runtime, WordPress core...): repos using that stack, to check manually */
+  platformRepos: { repo: string; full_name: string }[];
+}
+
+const OSV_LABEL: Record<string, string> = { npm: "Node / JS", Packagist: "PHP", Go: "Go", Maven: "Java", PyPI: "Python", RubyGems: "Ruby", "crates.io": "Rust" };
+
+/** "Breaking companies right now": CISA KEV entries relevant to the org's stacks, matched against every repo. */
+export function threatRadar(opts: { days?: number; stack?: string } = {}): RadarItem[] {
+  const since = new Date(Date.now() - (opts.days ?? 365) * 86400000).toISOString().slice(0, 10);
+  const rows = db
+    .prepare(
+      `SELECT k.*, e.score AS epss, e.percentile AS epss_pct FROM kev k LEFT JOIN epss e ON e.cve = k.cve
+       WHERE k.date_added >= ? OR k.cve IN (SELECT cve FROM vulnerabilities WHERE cve IS NOT NULL)
+       ORDER BY k.date_added DESC`,
+    )
+    .all(since) as any[];
+  const pkgStmt = db.prepare("SELECT ecosystem, package, vulnerable_range, fixed_version, ghsa FROM kev_packages WHERE cve = ?");
+  const depStmt = db.prepare(
+    "SELECT d.id, d.name, d.version, d.manifest_path, r.name AS repo, r.full_name FROM dependencies d JOIN repos r ON r.id = d.repo_id WHERE d.ecosystem = ? AND lower(d.name) = lower(?)",
+  );
+  const findingStmt = db.prepare(
+    `SELECT rv.id, rv.issue_url, rv.pr_url FROM repo_vulnerabilities rv JOIN vulnerabilities v ON v.id = rv.vuln_id
+     WHERE rv.dependency_id = ? AND (v.cve = ? OR v.ghsa = ? OR v.id = ?) LIMIT 1`,
+  );
+  const repos = db.prepare("SELECT name, full_name, primary_language, id FROM repos WHERE archived = 0").all() as { name: string; full_name: string; primary_language: string | null; id: number }[];
+  const ecoByRepo = new Map<number, Set<string>>();
+  for (const r of db.prepare("SELECT DISTINCT repo_id, ecosystem FROM dependencies").all() as { repo_id: number; ecosystem: string }[]) {
+    ecoByRepo.set(r.repo_id, (ecoByRepo.get(r.repo_id) ?? new Set()).add(r.ecosystem));
+  }
+
+  const items: RadarItem[] = [];
+  for (const k of rows) {
+    const packages = pkgStmt.all(k.cve) as RadarItem["packages"];
+    const text = `${k.vendor} ${k.product} ${k.name}`;
+    const platform = PLATFORM_KEYWORDS.find((p) => p.re.test(text));
+    if (!packages.length && !platform) continue; // not in the stacks Chiron tracks (routers, Windows, ...)
+    const affected: RadarAffected[] = [];
+    const seen = new Set<number>();
+    for (const p of packages) {
+      if (!p.vulnerable_range) continue;
+      for (const d of depStmt.all(p.ecosystem, p.package) as any[]) {
+        if (seen.has(d.id) || !inGithubRange(d.version, p.vulnerable_range)) continue;
+        seen.add(d.id);
+        const f = findingStmt.get(d.id, k.cve, p.ghsa, p.ghsa) as { id: number; issue_url: string | null; pr_url: string | null } | undefined;
+        affected.push({
+          depId: d.id,
+          repo: d.repo,
+          full_name: d.full_name,
+          package: d.name,
+          version: d.version,
+          manifest: d.manifest_path,
+          fixed: p.fixed_version,
+          findingId: f?.id ?? null,
+          issueUrl: f?.issue_url ?? null,
+          prUrl: f?.pr_url ?? null,
+        });
+      }
+    }
+    const stack = packages.length ? OSV_LABEL[packages[0].ecosystem] ?? null : platform?.label ?? null;
+    const isRuntime = Boolean(platform && platform.runtime.test(`${k.vendor} ${k.product}`.trim()));
+    const platformRepos =
+      !packages.length && platform && isRuntime
+        ? repos
+            .filter(
+              (r) =>
+                (r.primary_language && LANGUAGE_FOR_PLATFORM[platform.label]?.includes(r.primary_language)) ||
+                platform.osv.some((o) => ecoByRepo.get(r.id)?.has(o)),
+            )
+            .map((r) => ({ repo: r.name, full_name: r.full_name }))
+        : [];
+    if (opts.stack && stack !== opts.stack) continue;
+    items.push({
+      cve: k.cve,
+      vendor: k.vendor,
+      product: k.product,
+      name: k.name,
+      description: k.description,
+      date_added: k.date_added,
+      due_date: k.due_date,
+      ransomware: k.ransomware,
+      required_action: k.required_action,
+      epss: k.epss,
+      epss_pct: k.epss_pct,
+      stack,
+      kind: packages.length ? "package" : isRuntime ? "runtime" : "product",
+      packages,
+      affected,
+      platformRepos,
+    });
+  }
+  // what hits you first, then platform exposure, then newest
+  const rank = (i: RadarItem) => (i.affected.length ? 0 : i.platformRepos.length ? 1 : 2);
+  return items.sort((a, b) => rank(a) - rank(b) || b.date_added.localeCompare(a.date_added));
+}

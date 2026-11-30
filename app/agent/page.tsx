@@ -9,7 +9,7 @@ export default function AgentPage() {
   return (
     <>
       <PageHeader
-        title="Chiron CVS Agent"
+        title="Chiron Code Agent"
         badge="crawler + Claude"
         subtitle="Give the agent a GitHub organization and a Jira URL. It crawls every repository, pull request, issue and dependency manifest, plus every Jira project and ticket. Then it links work orders to PRs, matches dependencies against OSV.dev and groups everything into Project & Tech."
       />

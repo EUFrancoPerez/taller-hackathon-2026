@@ -4,9 +4,11 @@ import { Kanban as KanbanIcon, GitBranch } from "lucide-react";
 import { Kpi, PageHeader, Section, timeAgo, PersonPill, GithubIcon } from "@/components/ui";
 import { ThroughputChart } from "@/components/charts";
 import { getProject, jiraProjects, listActivity, listJira, listRepos, llmCost, prThroughput } from "@/lib/queries";
+import { ensureFreshJira } from "@/lib/agent/jira";
 
 export default async function ProjectOverview({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  await ensureFreshJira();
   const project = getProject(slug);
   if (!project) notFound();
   const repos = listRepos(project.id);

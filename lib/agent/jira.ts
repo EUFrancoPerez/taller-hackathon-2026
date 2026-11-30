@@ -1,4 +1,5 @@
-import { db } from "../db/client";
+import { db, getSetting, now, setSetting } from "../db/client";
+import { linkWorkOrders } from "./linker";
 import { seedJira } from "./jira-seed";
 
 export const COLUMNS = ["Backlog", "To Do", "In Progress", "In Review", "Done"] as const;
@@ -81,22 +82,34 @@ export async function crawlJira(
   }
   log(`Found ${projects.length} Jira projects`);
 
+  const total = await fetchIssues(cfg, "updated >= -120d ORDER BY updated DESC", log);
+  markBacklog();
+  setSetting("jira_synced_at", now());
+
+  return { projects: projects.length, issues: total, source: "jira" };
+}
+
+const ISSUE_FIELDS = "summary,status,issuetype,priority,assignee,reporter,labels,created,updated,parent,customfield_10020";
+
+/** Fetch issues matching a JQL query (paged) and upsert them. Returns the number of issues stored. */
+async function fetchIssues(cfg: JiraConfig, jql: string, log: (m: string) => void, max = 2000): Promise<number> {
   const upI = upsertJiraIssue();
   let total = 0;
-  const fields = "summary,status,issuetype,priority,assignee,reporter,labels,created,updated,parent,customfield_10020";
   let nextPageToken: string | undefined;
-  const jql = encodeURIComponent("updated >= -120d ORDER BY updated DESC");
+  const q = encodeURIComponent(jql);
   do {
     const page = await jiraGet<any>(
       cfg,
-      `/rest/api/3/search/jql?jql=${jql}&maxResults=100&fields=${fields}${nextPageToken ? `&nextPageToken=${encodeURIComponent(nextPageToken)}` : ""}`,
+      `/rest/api/3/search/jql?jql=${q}&maxResults=100&fields=${ISSUE_FIELDS}${nextPageToken ? `&nextPageToken=${encodeURIComponent(nextPageToken)}` : ""}`,
     );
-    const tx = db.transaction((issues: any[]) => {
+    db.transaction((issues: any[]) => {
       for (const i of issues) {
         const f = i.fields;
         const status = f.status?.name ?? "To Do";
         const cat = f.status?.statusCategory?.key ?? "new";
-        const sprints = Array.isArray(f.customfield_10020) ? f.customfield_10020 : [];
+        // only an active or upcoming sprint counts; a ticket left in a closed sprint is back in the backlog
+        const sprints: any[] = Array.isArray(f.customfield_10020) ? f.customfield_10020 : [];
+        const sprint = [...sprints].reverse().find((sp) => sp?.state === "active" || sp?.state === "future") ?? null;
         upI.run({
           key: i.key,
           project_key: i.key.split("-")[0],
@@ -108,7 +121,7 @@ export async function crawlJira(
           priority: f.priority?.name ?? null,
           assignee: f.assignee?.displayName ?? null,
           reporter: f.reporter?.displayName ?? null,
-          sprint: sprints.length ? sprints[sprints.length - 1].name : null,
+          sprint: sprint?.name ?? null,
           epic: f.parent?.fields?.summary ?? null,
           labels: JSON.stringify(f.labels ?? []),
           url: `${cfg.baseUrl}/browse/${i.key}`,
@@ -117,19 +130,62 @@ export async function crawlJira(
           source: "jira",
         });
       }
-    });
-    tx(page.issues ?? []);
+    })(page.issues ?? []);
     total += (page.issues ?? []).length;
-    log(`Jira issues crawled: ${total}`);
+    if (total) log(`Jira issues synced: ${total}`);
     nextPageToken = page.nextPageToken;
-  } while (nextPageToken && total < 2000);
+  } while (nextPageToken && total < max);
+  return total;
+}
 
-  // Scrum boards: "To Do" tickets outside any sprint live in the backlog
+/** Scrum boards: "To Do" tickets outside any sprint live in the backlog. */
+function markBacklog() {
   db.prepare(
     `UPDATE jira_issues SET column_name = 'Backlog'
      WHERE source = 'jira' AND column_name = 'To Do' AND sprint IS NULL
-       AND project_key IN (SELECT DISTINCT project_key FROM jira_issues WHERE sprint IS NOT NULL)`,
+       AND project_key IN (SELECT DISTINCT project_key FROM jira_issues WHERE source = 'jira' AND sprint IS NOT NULL)`,
   ).run();
+}
 
-  return { projects: projects.length, issues: total, source: "jira" };
+export interface JiraSyncResult {
+  synced: number;
+  at: string;
+  skipped?: "not-configured" | "fresh";
+}
+
+/**
+ * Incremental Jira sync: re-fetch only tickets updated since the last sync, then re-derive columns and PR links.
+ * Uses a relative JQL window (`updated >= -Nm`) so it is independent of the Jira user's timezone.
+ */
+export async function syncJiraIncremental(log: (m: string) => void = () => {}): Promise<JiraSyncResult> {
+  const cfg = jiraConfigFromEnv(getSetting("jira_url"));
+  if (!cfg) return { synced: 0, at: now(), skipped: "not-configured" };
+  const last = getSetting("jira_synced_at");
+  const minutes = last ? Math.ceil((Date.now() - new Date(last).getTime()) / 60000) + 2 : 120 * 24 * 60;
+  const startedAt = now();
+  const synced = await fetchIssues(cfg, `updated >= -${minutes}m ORDER BY updated DESC`, log);
+  markBacklog();
+  if (synced) linkWorkOrders(); // re-derives "In Review" from linked PRs
+  setSetting("jira_synced_at", startedAt);
+  return { synced, at: startedAt };
+}
+
+declare global {
+  var __chironJiraSync: Promise<JiraSyncResult> | null | undefined;
+}
+
+export const JIRA_SYNC_TTL_MS = 60 * 1000;
+
+/** Page-load hook: sync if the last sync is older than the TTL, waiting at most `waitMs` so pages stay fast. */
+export async function ensureFreshJira(waitMs = 5000): Promise<void> {
+  if (!jiraConfigFromEnv(getSetting("jira_url"))) return;
+  const last = getSetting("jira_synced_at");
+  if (last && Date.now() - new Date(last).getTime() < JIRA_SYNC_TTL_MS) return;
+  if (!globalThis.__chironJiraSync) {
+    globalThis.__chironJiraSync = syncJiraIncremental().finally(() => {
+      globalThis.__chironJiraSync = null;
+    });
+    globalThis.__chironJiraSync.catch((e) => console.error("[jira] sync failed:", e.message));
+  }
+  await Promise.race([globalThis.__chironJiraSync.catch(() => undefined), new Promise((r) => setTimeout(r, waitMs))]);
 }

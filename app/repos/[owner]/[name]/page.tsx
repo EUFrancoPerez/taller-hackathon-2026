@@ -7,10 +7,12 @@ import { Kanban } from "@/components/Kanban";
 import { FindingsTable } from "@/components/FindingsTable";
 import { db } from "@/lib/db/client";
 import { getRepo, listFindings, listIssues, listJira, listPrs, prThroughput, type PrRow } from "@/lib/queries";
+import { ensureFreshJira } from "@/lib/agent/jira";
 
 export default async function RepoPage({ params, searchParams }: { params: Promise<{ owner: string; name: string }>; searchParams: Promise<{ tab?: string; page?: string }> }) {
   const { owner, name } = await params;
   const { tab = "overview", page } = await searchParams;
+  if (tab === "jira" || tab === "overview") await ensureFreshJira();
   const repo = getRepo(`${owner}/${name}`);
   if (!repo) notFound();
   const prs = listPrs({ repoId: repo.id });

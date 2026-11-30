@@ -11,7 +11,7 @@ export default async function ProjectCvs({ params }: { params: Promise<{ slug: s
   const repos = listRepos(project.id);
   return (
     <>
-      <PageHeader title="CVS" badge={project.name} subtitle="Every repository in this project with live PR, issue, CI and vulnerability status. Open one for its full dashboard." />
+      <PageHeader title="Repositories" badge={project.name} subtitle="Every repository in this project with live PR, issue, CI and vulnerability status. Open one for its full dashboard." />
       {repos.length === 0 && <Empty title="No repositories in this project" />}
       <div className="grid grid-cols-2 gap-3">
         {repos.map((r) => (

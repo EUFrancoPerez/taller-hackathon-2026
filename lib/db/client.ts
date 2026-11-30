@@ -203,6 +203,49 @@ CREATE TABLE IF NOT EXISTS activity (
   url TEXT,
   project_id INTEGER
 );
+
+-- threat intel: CISA Known Exploited Vulnerabilities, EPSS, and KEV CVE → package mapping
+CREATE TABLE IF NOT EXISTS kev (
+  cve TEXT PRIMARY KEY,
+  vendor TEXT,
+  product TEXT,
+  name TEXT,
+  date_added TEXT,
+  due_date TEXT,
+  ransomware INTEGER DEFAULT 0,
+  description TEXT,
+  required_action TEXT,
+  notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS epss (
+  cve TEXT PRIMARY KEY,
+  score REAL,
+  percentile REAL,
+  date TEXT
+);
+
+CREATE TABLE IF NOT EXISTS kev_packages (
+  cve TEXT NOT NULL,
+  ghsa TEXT NOT NULL,
+  ecosystem TEXT NOT NULL,
+  package TEXT NOT NULL,
+  vulnerable_range TEXT,
+  fixed_version TEXT,
+  PRIMARY KEY (cve, ghsa, ecosystem, package, vulnerable_range)
+);
+
+CREATE TABLE IF NOT EXISTS kev_resolved (
+  cve TEXT PRIMARY KEY,
+  resolved_at TEXT,
+  packages INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS intel_meta (
+  source TEXT PRIMARY KEY,
+  fetched_at TEXT,
+  detail TEXT
+);
 `;
 
 declare global {

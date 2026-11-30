@@ -2,10 +2,12 @@ import { notFound } from "next/navigation";
 import { WorkOrdersView } from "@/components/WorkOrdersView";
 import { PageHeader } from "@/components/ui";
 import { getProject, jiraProjects, listJira, listPrs } from "@/lib/queries";
+import { ensureFreshJira } from "@/lib/agent/jira";
 
 export default async function ProjectWorkOrders({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { slug } = await params;
   const { tab = "board" } = await searchParams;
+  await ensureFreshJira();
   const project = getProject(slug);
   if (!project) notFound();
   const jp = jiraProjects(project.id);

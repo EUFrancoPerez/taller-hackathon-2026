@@ -3,23 +3,31 @@ import clsx from "clsx";
 import { FindingsTable } from "@/components/FindingsTable";
 import { FindingActions } from "@/components/FindingActions";
 import { Kpi, PageHeader, Section, SeverityBadge, timeAgo, ECOSYSTEM_LABEL, Empty } from "@/components/ui";
-import { advisoryFeed, listFindings, orgStats } from "@/lib/queries";
+import { ThreatRadar } from "@/components/ThreatRadar";
+import { advisoryFeed, listFindings, orgStats, threatRadar } from "@/lib/queries";
+import { ensureFreshIntel, intelStatus } from "@/lib/agent/intel";
 
 const ECOSYSTEMS = ["npm", "Packagist", "Go", "Maven", "PyPI", "RubyGems", "crates.io"];
 const SEVERITIES = ["CRITICAL", "HIGH", "MODERATE", "LOW"];
+const STACKS: Record<string, string> = { npm: "Node / JS", Packagist: "PHP", Go: "Go", Maven: "Java", PyPI: "Python", RubyGems: "Ruby", "crates.io": "Rust" };
 
-export default async function Vulnerabilities({ searchParams }: { searchParams: Promise<{ eco?: string; severity?: string; view?: string; page?: string }> }) {
+export default async function Vulnerabilities({ searchParams }: { searchParams: Promise<{ eco?: string; severity?: string; view?: string; page?: string; exploited?: string }> }) {
   const sp = await searchParams;
-  const view = sp.view ?? "findings";
+  const view = sp.view ?? "radar";
+  // threat intel refreshes on load when older than an hour (non-blocking once cached)
+  await ensureFreshIntel();
+  const intel = intelStatus();
   const eco = sp.eco && ECOSYSTEMS.includes(sp.eco) ? sp.eco : undefined;
   const severity = sp.severity && SEVERITIES.includes(sp.severity) ? sp.severity : undefined;
   const stats = orgStats();
   const all = listFindings();
-  const findings = listFindings({ ecosystem: eco, severity });
+  const findings = listFindings({ ecosystem: eco, severity, exploited: sp.exploited === "1" });
+  const radar = view === "radar" ? threatRadar({ stack: eco ? STACKS[eco] : undefined }) : [];
+  const radarHits = radar.filter((r) => r.affected.length).length;
   const feed = view === "feed" ? advisoryFeed(eco, 80) : [];
   const q = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
-    const merged: Record<string, string | undefined> = { view, eco, severity, ...patch };
+    const merged: Record<string, string | undefined> = { view, eco, severity, exploited: sp.exploited, ...patch };
     for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
     return `/vulnerabilities?${p.toString()}`;
   };
@@ -30,9 +38,24 @@ export default async function Vulnerabilities({ searchParams }: { searchParams: 
       <PageHeader
         title="Vulnerabilities"
         badge="Stop Vulnerabilities"
-        subtitle="Current advisories for the libraries your org depends on (PHP, Node/JS, Go, Java, Python, Ruby, Rust), matched against every repository's manifests and lockfiles via OSV.dev and the GitHub Advisory Database."
+        subtitle={
+          <>
+            What is breaking companies right now (CISA Known Exploited Vulnerabilities + EPSS) and current advisories for PHP, Node/JS, Go, Java, Python, Ruby and Rust,
+            matched against every repository&apos;s manifests and lockfiles.
+            <div className="mt-1.5 text-[11px] text-faint">
+              {intel.kev?.detail ?? "CISA KEV not synced"} · {intel.epss?.detail ?? "EPSS not synced"} · threat intel updated {timeAgo(intel.intel?.fetched_at)}
+            </div>
+          </>
+        }
       />
-      <div className="mb-8 grid grid-cols-4 gap-3">
+      <div className="mb-8 grid grid-cols-5 gap-3">
+        <Kpi
+          label="Exploited in the wild"
+          value={stats.exploited}
+          hint="findings on CISA's KEV list"
+          tone={stats.exploited ? "critical" : "good"}
+          href={q({ view: "findings", exploited: "1", severity: undefined })}
+        />
         <Kpi label="Critical" value={stats.critical} tone={stats.critical ? "critical" : "good"} href={q({ severity: "CRITICAL", view: "findings" })} />
         <Kpi label="High" value={stats.high} tone={stats.high ? "serious" : "good"} href={q({ severity: "HIGH", view: "findings" })} />
         <Kpi label="All findings" value={stats.findings} hint={`${new Set(all.map((f) => f.repo_id)).size} repos affected`} />
@@ -43,6 +66,7 @@ export default async function Vulnerabilities({ searchParams }: { searchParams: 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="mr-2 flex rounded-lg border border-line p-0.5 text-[12.5px]">
           {[
+            ["radar", "Breaking companies now"],
             ["findings", "Affecting your repos"],
             ["feed", "Latest advisories"],
           ].map(([k, label]) => (
@@ -71,8 +95,27 @@ export default async function Vulnerabilities({ searchParams }: { searchParams: 
         )}
       </div>
 
+      {view === "radar" && (
+        <Section
+          title="Actively exploited vulnerabilities"
+          hint={`${radar.length} in your stacks · ${radarHits} hit your repos · source: CISA KEV (last 12 months + any in your findings), EPSS`}
+        >
+          <ThreatRadar items={radar} />
+        </Section>
+      )}
+
       {view === "findings" && (
-        <Section title="Vulnerable dependencies" hint={`${findings.length} findings`}>
+        <Section
+          title={sp.exploited === "1" ? "Exploited in the wild" : "Vulnerable dependencies"}
+          hint={`${findings.length} findings · prioritised: exploited → ransomware → severity → EPSS`}
+          right={
+            sp.exploited === "1" ? (
+              <Link href={q({ exploited: undefined })} className="link text-[12px]">
+                Show all findings
+              </Link>
+            ) : undefined
+          }
+        >
           <FindingsTable findings={findings} page={Number(sp.page ?? 1)} pageHref={(n) => q({ page: String(n) })} />
         </Section>
       )}

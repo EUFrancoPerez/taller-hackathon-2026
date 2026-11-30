@@ -11,7 +11,7 @@ const inter = Inter({ subsets: ["latin"], weight: ["300", "400", "500"], variabl
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Chiron · CVS & Vulnerabilities",
+  title: "Chiron · Code, Work Orders & Vulnerabilities",
   description: "Connect work orders with every repository and Jira board, and stop vulnerabilities.",
 };
 

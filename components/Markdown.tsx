@@ -32,15 +32,17 @@ export function Markdown({ text }: { text: string }) {
         i++;
       }
       out.push(
-        <table key={key++}>
-          <tbody>
-            {rows.map((r, ri) => (
-              <tr key={ri}>
-                {r.map((c, ci) => (ri === 0 ? <th key={ci}>{inline(c)}</th> : <td key={ci}>{inline(c)}</td>))}
-              </tr>
-            ))}
-          </tbody>
-        </table>,
+        <div key={key++} className="scroll-thin max-w-full overflow-x-auto">
+          <table className="min-w-max">
+            <tbody>
+              {rows.map((r, ri) => (
+                <tr key={ri}>
+                  {r.map((c, ci) => (ri === 0 ? <th key={ci}>{inline(c)}</th> : <td key={ci}>{inline(c)}</td>))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
       );
       continue;
     }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { FindingRow } from "@/lib/queries";
 import { FindingActions } from "./FindingActions";
 import { FindingStatus, SeverityBadge, ECOSYSTEM_LABEL, Empty } from "./ui";
+import { EpssBadge } from "./ThreatRadar";
+import { Flame, Skull } from "lucide-react";
 
 interface Props {
   findings: FindingRow[];
@@ -22,7 +24,7 @@ export function FindingsTable({ findings, showRepo = true, pageSize = 100, page 
       <div className="card overflow-x-auto">
         <table className="w-full table-fixed text-[12.5px]">
           <colgroup>
-            <col className="w-[96px]" />
+            <col className="w-[118px]" />
             <col />
             <col className="w-[200px]" />
             {showRepo && <col className="w-[170px]" />}
@@ -43,7 +45,20 @@ export function FindingsTable({ findings, showRepo = true, pageSize = 100, page 
             {rows.map((f) => (
               <tr key={f.id} className="border-b border-line align-top last:border-0 hover:bg-[#fcfcfd]">
                 <td className="px-4 py-3">
-                  <SeverityBadge severity={f.severity} />
+                  <div className="flex flex-col items-start gap-1">
+                    <SeverityBadge severity={f.severity} />
+                    {f.kev_added && (
+                      <span className="inline-flex items-center gap-1 rounded-md border border-[#f6caca] bg-[#fdecec] px-1.5 py-0.5 text-[10.5px] text-[#b42324]" title={`CISA KEV since ${f.kev_added}, fix due ${f.kev_due}`}>
+                        <Flame size={10} /> Exploited
+                      </span>
+                    )}
+                    {f.ransomware ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-zinc-900 px-1.5 py-0.5 text-[10.5px] text-white">
+                        <Skull size={10} /> Ransomware
+                      </span>
+                    ) : null}
+                    <EpssBadge score={f.epss} pct={f.epss_pct} />
+                  </div>
                 </td>
                 <td className="px-3 py-3">
                   <a href={f.url} target="_blank" rel="noreferrer" className="font-mono text-[11.5px] text-accent hover:underline">

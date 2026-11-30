@@ -11,7 +11,8 @@ It is an **agent** that takes a GitHub organization and a Jira URL. It crawls ev
 - **CVS**: per project, every repo with a visual dashboard covering PR review/CI status, throughput, issues, Jira board and vulnerabilities.
 - **Work Orders** (per project and org-wide): a board by default (Backlog / To Do / In Progress / In Review / Done) of Jira tickets linked to the PRs that implement them, with each PR's review/CI state. Keys are found in PR titles, branches and bodies. An in-progress ticket with an open, ready PR shows as *In Review*. The Tracking, Linked and Gaps tabs flag "open PRs without ticket" and "in progress with no PR".
 - **Vulnerabilities**: current critical/high advisories for PHP, Node/JS, Go, Java, Python, Ruby and Rust. Every dependency is matched against [OSV.dev](https://osv.dev) and the GitHub Advisory Database, and each finding has **Open issue** / **Open PR** buttons. Claude drafts the text, and you review it in a modal before anything is posted. PRs are opened as drafts. They bump the manifest to the highest fixed version within the installed major, so one PR clears every advisory on that package.
-- **Chiron chat**: Claude answers questions over the crawled data using local tools.
+- **Breaking companies now (threat radar)**: [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (CVEs confirmed as exploited in real attacks, ransomware use, CISA fix deadline) plus [EPSS](https://www.first.org/epss/) (probability of exploitation in the next 30 days). Each exploited CVE is mapped to packages through the GitHub Advisory Database and matched against every repo: "N repos affected" with fix buttons, "check PHP/Java/… runtime" for language-runtime CVEs, or "not affected". Findings everywhere are prioritised in this order: exploited, then ransomware, then severity, then EPSS.
+- **Chiron chat**: Claude answers questions over the crawled data using local tools (including "what's being exploited that hits us?").
 
 ## Run it
 
@@ -31,6 +32,10 @@ Headless crawl:
 npm run agent -- --org <github-org> [--jira https://acme.atlassian.net]
 ```
 
+Jira stays fresh without a full crawl. Work Orders, project and repo pages sync tickets changed since the last sync whenever that sync is over 60s old, and the board has a **Sync now** button (`POST /api/jira/sync`). Jira Cloud's search index can take about 15s to reflect a ticket move.
+
+Threat intel (CISA KEV, EPSS, KEV → package mapping) refreshes as an agent phase, and on page load whenever it's older than 1 hour. The refresh runs in the background, so pages never wait on it once cached. Run it manually with `npm run intel`.
+
 Without `JIRA_EMAIL` / `JIRA_API_TOKEN`, the agent seeds realistic demo Jira data. Without `ANTHROPIC_API_KEY`, it falls back to heuristic grouping and templated issue/PR text.
 
 ## Demo org
@@ -45,7 +50,7 @@ Without `JIRA_EMAIL` / `JIRA_API_TOKEN`, the agent seeds realistic demo Jira dat
 2. **Overview**: KPIs, Project & Tech cards, findings by ecosystem, PR throughput.
 3. **Project → CVS → repo**: PR states (draft / review requested / changes requested / approved, CI ✓✗), Jira tab, vulnerabilities tab.
 4. **Project → Work Orders**: the board in Chiron's execution layout, with linked PR chips (review/CI state), then the Tracking / Gaps tabs.
-5. **Vulnerabilities**: filter by ecosystem/severity, or switch to *Latest advisories*. Pick log4j on `billing-service` → **Open PR** → review the Claude draft + diff → *Create pull request*.
+5. **Vulnerabilities → Breaking companies now**: Log4Shell (ransomware, EPSS 99.99%) and HTTP/2 Rapid Reset hit the demo repos, and a PHP runtime CVE flags `legacy-portal`. Then filter by ecosystem/severity, or switch to *Latest advisories*. Pick log4j on `billing-service` → **Open PR** → review the Claude draft + diff → *Create pull request*.
 6. **Chiron chat**: "Which repos have critical vulnerabilities and is there a fix?"
 
 ## Architecture

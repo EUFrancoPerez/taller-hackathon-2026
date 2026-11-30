@@ -23,7 +23,10 @@ export function ChatDock() {
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth" }), [messages, busy]);
+  // block body: scrollIntoView returns a Promise in current Chrome, which React would treat as a cleanup function
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
 
   async function send(text: string) {
     if (!text.trim() || busy) return;
@@ -54,7 +57,7 @@ export function ChatDock() {
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <Sparkles size={15} className="text-accent" />
         <span className="text-[13.5px] font-normal">Chiron chat</span>
-        <span className="text-[11px] text-faint">answers from crawled CVS, Jira & vuln data</span>
+        <span className="text-[11px] text-faint">answers from crawled code, Jira & vuln data</span>
         <button onClick={() => setOpen(false)} className="ml-auto text-muted hover:text-ink" aria-label="Close chat">
           <X size={16} />
         </button>

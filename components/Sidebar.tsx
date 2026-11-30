@@ -30,7 +30,7 @@ export function Sidebar({ org, projects, running }: Props) {
         <span className="text-[21px] font-light tracking-tight text-ink">
           chiron<span className="text-accent">.</span>
         </span>
-        <span className="ml-auto rounded border border-line bg-white px-1.5 py-0.5 text-[10px] text-muted">CVS</span>
+        <span className="ml-auto rounded border border-line bg-white px-1.5 py-0.5 text-[10px] text-muted">code</span>
       </Link>
 
       <div className="mb-4 flex items-center gap-2 px-2">
@@ -102,7 +102,7 @@ export function Sidebar({ org, projects, running }: Props) {
 function ProjectSubnav({ slug, path }: { slug: string; path: string }) {
   const items = [
     { href: `/projects/${slug}`, label: "Overview", Icon: LayoutGrid, exact: true },
-    { href: `/projects/${slug}/cvs`, label: "CVS", Icon: GitBranch },
+    { href: `/projects/${slug}/cvs`, label: "Repositories", Icon: GitBranch },
     { href: `/projects/${slug}/work-orders`, label: "Work Orders", Icon: Workflow },
     { href: `/projects/${slug}/vulnerabilities`, label: "Vulnerabilities", Icon: ShieldAlert },
   ];
