@@ -3,7 +3,7 @@
 import { useEffect, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { CircleDashed, Circle, Loader, CircleDotDashed, CircleCheck, GitPullRequest, GripVertical, Loader2, X } from "lucide-react";
+import { CircleDashed, Circle, Loader, CircleDotDashed, CircleCheck, CircleDot, GitPullRequest, GripVertical, Loader2, X } from "lucide-react";
 import type { JiraRow, LinkedPr } from "@/lib/queries";
 import { ChecksIcon, PersonPill } from "./ui";
 
@@ -170,6 +170,7 @@ function Card({
   onDragEnd: () => void;
 }) {
   const prs = parsePrs(issue.prs);
+  const ghIssues: { number: number; repo: string; url: string; state: string }[] = issue.gh_issues && issue.gh_issues !== "[]" ? JSON.parse(issue.gh_issues) : [];
   return (
     <div
       draggable={draggable}
@@ -218,6 +219,24 @@ function Card({
               {p.repo}#{p.number}
               <span className="text-[10.5px] text-[#8b80e8]">· {prLabel(p)}</span>
               {p.state === "OPEN" && p.checks && <ChecksIcon state={p.checks} />}
+            </a>
+          ))}
+        </div>
+      )}
+      {ghIssues.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {ghIssues.map((g) => (
+            <a
+              key={g.url}
+              href={g.url}
+              target="_blank"
+              rel="noreferrer"
+              draggable={false}
+              className="inline-flex items-center gap-1 rounded-md border border-line bg-white px-1.5 py-0.5 text-[11px] text-zinc-600 hover:border-accent"
+            >
+              <CircleDot size={11} className={g.state === "OPEN" ? "text-[#0a7a1f]" : "text-zinc-400"} />
+              {g.repo}#{g.number}
+              <span className="text-[10.5px] text-faint">· {g.state === "OPEN" ? "issue" : "closed"}</span>
             </a>
           ))}
         </div>

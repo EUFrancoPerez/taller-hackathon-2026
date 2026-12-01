@@ -2,6 +2,8 @@ import { db, now, logActivity } from "../db/client";
 import { gh } from "../github";
 import { generateJson } from "../llm/claude";
 import { applyBump, bumpTargetFor, lineDiff } from "./bump";
+import { addRemoteLink, ensureSecurityWorkOrder, jiraEnabled, recordGithubItem } from "../agent/workorders";
+import { moveJiraIssue } from "../agent/jira";
 import { coerce, compareVersions } from "../agent/version";
 
 export interface Finding {
@@ -246,27 +248,58 @@ export async function previewPr(f: Finding): Promise<PrPreview | { kind: "unsupp
   };
 }
 
-export async function openIssue(f: Finding, title: string, body: string): Promise<string> {
-  const [owner, repo] = f.full_name.split("/");
-  let url: string;
-  try {
-    const { data } = await gh().issues.create({ owner, repo, title, body, labels: ["security", "chiron"] });
-    url = data.html_url;
-  } catch (e: any) {
-    if (e.status !== 422 && e.status !== 403) throw e;
-    const { data } = await gh().issues.create({ owner, repo, title, body });
-    url = data.html_url;
-  }
-  db.prepare("UPDATE repo_vulnerabilities SET status = CASE WHEN status = 'pr_opened' THEN status ELSE 'issue_opened' END, issue_url = ?, updated_at = ? WHERE id = ?").run(url, now(), f.id);
-  logActivity("issue", `Opened issue for ${f.vuln_id} (${f.package}) in ${f.repo_name}`, url, f.project_id);
-  return url;
+export interface OpenResult {
+  url: string;
+  workOrder?: string;
+  workOrderError?: string;
 }
 
-export async function openPr(f: Finding, title: string, body: string): Promise<string> {
+/** Get/create the Jira work order for this fix; never blocks the GitHub action if Jira fails. */
+async function securityWorkOrder(f: Finding, title: string, body: string, column: "To Do" | "In Progress"): Promise<{ key?: string; error?: string }> {
+  if (!jiraEnabled()) return {};
+  try {
+    return { key: await ensureSecurityWorkOrder(f, title, body, column) };
+  } catch (e: any) {
+    return { error: e.message };
+  }
+}
+
+function linkFindingWorkOrder(f: Finding, key: string, ids: number[]) {
+  const set = db.prepare("UPDATE repo_vulnerabilities SET work_order_key = ? WHERE id = ?");
+  for (const id of ids) set.run(key, id);
+  void f;
+}
+
+export async function openIssue(f: Finding, title: string, body: string, opts: { workOrder?: boolean } = {}): Promise<OpenResult> {
+  const [owner, repo] = f.full_name.split("/");
+  const wo = opts.workOrder === false ? {} : await securityWorkOrder(f, title, body, "To Do");
+  const finalTitle = wo.key && !title.toUpperCase().includes(wo.key) ? `${wo.key}: ${title}` : title;
+  let data: any;
+  try {
+    ({ data } = await gh().issues.create({ owner, repo, title: finalTitle, body, labels: ["security", "chiron"] }));
+  } catch (e: any) {
+    if (e.status !== 422 && e.status !== 403) throw e;
+    ({ data } = await gh().issues.create({ owner, repo, title: finalTitle, body }));
+  }
+  const url: string = data.html_url;
+  db.prepare("UPDATE repo_vulnerabilities SET status = CASE WHEN status = 'pr_opened' THEN status ELSE 'issue_opened' END, issue_url = ?, updated_at = ? WHERE id = ?").run(url, now(), f.id);
+  if (wo.key) {
+    linkFindingWorkOrder(f, wo.key, [f.id]);
+    recordGithubItem("issue", f.repo_id, { number: data.number, title: finalTitle, url }, wo.key);
+    await addRemoteLink(wo.key, url, `${f.full_name}#${data.number} (GitHub issue)`).catch(() => undefined);
+  }
+  logActivity("issue", `Opened issue for ${f.vuln_id} (${f.package}) in ${f.repo_name}${wo.key ? ` · work order ${wo.key}` : ""}`, url, f.project_id);
+  return { url, workOrder: wo.key, workOrderError: wo.error };
+}
+
+export async function openPr(f: Finding, title: string, body: string, opts: { workOrder?: boolean } = {}): Promise<OpenResult> {
   const change = await computePrChange(f);
   if (!change) throw new Error("This finding can no longer be fixed automatically (manifest changed?).");
   const [owner, repo] = f.full_name.split("/");
   const api = gh();
+  // draft PRs sit in "In Progress" until marked ready for review
+  const wo = opts.workOrder === false ? {} : await securityWorkOrder(f, title, body, "In Progress");
+  const finalTitle = wo.key && !title.toUpperCase().includes(wo.key) ? `${wo.key}: ${title}` : title;
   const { data: ref } = await api.git.getRef({ owner, repo, ref: `heads/${f.default_branch}` });
   let branch = change.branch;
   try {
@@ -282,21 +315,28 @@ export async function openPr(f: Finding, title: string, body: string): Promise<s
     path: change.path,
     branch,
     sha: change.original.sha,
-    message: `fix(deps): bump ${f.package} to ${change.version}\n\nResolves ${change.resolves.map((r) => r.cve ?? r.vuln_id).join(", ")}.`,
+    message: `${wo.key ? `${wo.key} ` : ""}fix(deps): bump ${f.package} to ${change.version}\n\nResolves ${change.resolves.map((r) => r.cve ?? r.vuln_id).join(", ")}.`,
     content: Buffer.from(change.updated, "utf8").toString("base64"),
   });
-  let url: string;
+  let data: any;
+  let draft = true;
   try {
-    const { data } = await api.pulls.create({ owner, repo, title, body, head: branch, base: f.default_branch, draft: true });
-    url = data.html_url;
+    ({ data } = await api.pulls.create({ owner, repo, title: finalTitle, body, head: branch, base: f.default_branch, draft: true }));
   } catch (e: any) {
     // draft PRs aren't available on private repos in free orgs
     if (e.status !== 422) throw e;
-    const { data } = await api.pulls.create({ owner, repo, title, body, head: branch, base: f.default_branch });
-    url = data.html_url;
+    draft = false;
+    ({ data } = await api.pulls.create({ owner, repo, title: finalTitle, body, head: branch, base: f.default_branch }));
   }
+  const url: string = data.html_url;
   const mark = db.prepare("UPDATE repo_vulnerabilities SET status = 'pr_opened', pr_url = ?, updated_at = ? WHERE id = ?");
   for (const r of change.resolves) mark.run(url, now(), r.id);
-  logActivity("pr", `Opened PR bumping ${f.package} → ${change.version} in ${f.repo_name} (${change.resolves.length} advisories)`, url, f.project_id);
-  return url;
+  if (wo.key) {
+    linkFindingWorkOrder(f, wo.key, change.resolves.map((r) => r.id));
+    recordGithubItem("pr", f.repo_id, { number: data.number, title: finalTitle, url, draft, branch, author: data.user?.login }, wo.key);
+    await addRemoteLink(wo.key, url, `${f.full_name}#${data.number} (GitHub PR)`).catch(() => undefined);
+    if (!draft) await moveJiraIssue(wo.key, "In Review").catch(() => undefined);
+  }
+  logActivity("pr", `Opened PR bumping ${f.package} → ${change.version} in ${f.repo_name} (${change.resolves.length} advisories)${wo.key ? ` · work order ${wo.key}` : ""}`, url, f.project_id);
+  return { url, workOrder: wo.key, workOrderError: wo.error };
 }

@@ -41,6 +41,9 @@ export function FindingActions({ findingId, repo, issueUrl, prUrl, canPr, compac
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [edit, setEdit] = useState(false);
+  const [workOrder, setWorkOrder] = useState(true);
+  const [woInfo, setWoInfo] = useState<{ project: string | null; existing: string | null } | null>(null);
+  const [doneWo, setDoneWo] = useState<{ key?: string; error?: string } | null>(null);
 
   async function openModal(kind: "issue" | "pr") {
     setMode(kind);
@@ -54,6 +57,7 @@ export function FindingActions({ findingId, repo, issueUrl, prUrl, canPr, compac
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? res.statusText);
       setPreview(data);
+      setWoInfo(data.workOrder ?? null);
       if (data.kind !== "unsupported") {
         setTitle(data.title);
         setBody(data.body);
@@ -73,11 +77,12 @@ export function FindingActions({ findingId, repo, issueUrl, prUrl, canPr, compac
       const res = await fetch(`/api/findings/${findingId}/${mode}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ title, body }),
+        body: JSON.stringify({ title, body, workOrder: Boolean(woInfo?.project) && workOrder }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? res.statusText);
       setDone(data.url);
+      setDoneWo({ key: data.workOrder, error: data.workOrderError });
       router.refresh();
     } catch (e: any) {
       setError(e.message);
@@ -135,6 +140,12 @@ export function FindingActions({ findingId, repo, issueUrl, prUrl, canPr, compac
                   <a href={done} target="_blank" rel="noreferrer" className="underline">
                     {done}
                   </a>
+                  {doneWo?.key && (
+                    <div className="mt-1">
+                      Tracked as Jira work order <span className="font-mono font-medium">{doneWo.key}</span>, now on the Work Orders board.
+                    </div>
+                  )}
+                  {doneWo?.error && <div className="mt-1 text-[#b54708]">Jira work order not created: {doneWo.error}</div>}
                 </div>
               )}
               {preview?.kind === "unsupported" && <div className="rounded-lg border border-line bg-zinc-50 px-4 py-3 text-[13px] text-zinc-600">{preview.reason}</div>}
@@ -200,8 +211,22 @@ export function FindingActions({ findingId, repo, issueUrl, prUrl, canPr, compac
             </div>
 
             <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3">
-              <span className="mr-auto text-[11.5px] text-muted">
-                {mode === "pr" ? "Creates a branch, commits the manifest change and opens a draft PR on GitHub." : "Posts a public issue on GitHub."}
+              <span className="mr-auto flex flex-col gap-1 text-[11.5px] text-muted">
+                <span>{mode === "pr" ? "Creates a branch, commits the manifest change and opens a draft PR on GitHub." : "Posts a public issue on GitHub."}</span>
+                {!done && woInfo?.project && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-ink">
+                    <input type="checkbox" checked={workOrder} onChange={(e) => setWorkOrder(e.target.checked)} className="accent-[#6d5ce8]" />
+                    {woInfo.existing ? (
+                      <>
+                        Link to Jira work order <span className="font-mono">{woInfo.existing}</span> and move it to {mode === "pr" ? "In Progress" : "To Do"}
+                      </>
+                    ) : (
+                      <>
+                        Create a Jira work order in <span className="font-mono">{woInfo.project}</span> (key added to the title)
+                      </>
+                    )}
+                  </label>
+                )}
               </span>
               <button className="btn-ghost" onClick={() => setMode(null)} disabled={submitting}>
                 {done ? "Close" : "Cancel"}

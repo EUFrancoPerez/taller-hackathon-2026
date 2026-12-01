@@ -122,6 +122,8 @@ describe("helpers", () => {
   });
   it("maps statuses to columns", () => {
     expect(toColumn("Code Review", "indeterminate")).toBe("In Review");
+    expect(toColumn("En revisión", "indeterminate")).toBe("In Review");
+    expect(toColumn("En curso", "indeterminate")).toBe("In Progress");
     expect(toColumn("In Progress", "indeterminate")).toBe("In Progress");
     expect(toColumn("Backlog", "new")).toBe("Backlog");
     expect(toColumn("Selected for Development", "new")).toBe("To Do");

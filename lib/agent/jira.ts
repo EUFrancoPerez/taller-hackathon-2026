@@ -3,6 +3,8 @@ import { linkWorkOrders } from "./linker";
 import { seedJira } from "./jira-seed";
 
 export const COLUMNS = ["Backlog", "To Do", "In Progress", "In Review", "Done"] as const;
+/** Status names that mean "code review" (English + Spanish Jira UIs). */
+export const REVIEW_STATUS = /review|revisi[oó]n|\bqa\b|testing|verif/i;
 export type Column = (typeof COLUMNS)[number];
 
 /** Map an arbitrary Jira workflow status onto Chiron's five execution columns. */
@@ -10,7 +12,7 @@ export function toColumn(status: string, statusCategory: string): Column {
   const s = status.toLowerCase();
   const cat = statusCategory.toLowerCase();
   if (cat === "done" || /done|closed|resolved|released/.test(s)) return "Done";
-  if (/review|qa|testing|verify/.test(s)) return "In Review";
+  if (REVIEW_STATUS.test(s)) return "In Review";
   if (/backlog|icebox/.test(s)) return "Backlog";
   if (cat === "indeterminate" || /progress|doing|\bin dev\b|implement/.test(s)) return "In Progress";
   return "To Do";
@@ -30,7 +32,7 @@ export function jiraConfigFromEnv(baseUrl?: string | null): JiraConfig | null {
   return { baseUrl: url, email, token };
 }
 
-async function jiraGet<T>(cfg: JiraConfig, path: string): Promise<T> {
+export async function jiraGet<T>(cfg: JiraConfig, path: string): Promise<T> {
   const res = await fetch(`${cfg.baseUrl}${path}`, {
     headers: {
       authorization: `Basic ${Buffer.from(`${cfg.email}:${cfg.token}`).toString("base64")}`,
@@ -41,7 +43,7 @@ async function jiraGet<T>(cfg: JiraConfig, path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function jiraSend(cfg: JiraConfig, method: "POST" | "PUT", path: string, body: unknown): Promise<void> {
+export async function jiraSend(cfg: JiraConfig, method: "POST" | "PUT", path: string, body: unknown): Promise<any> {
   const res = await fetch(`${cfg.baseUrl}${path}`, {
     method,
     headers: {
@@ -62,6 +64,8 @@ async function jiraSend(cfg: JiraConfig, method: "POST" | "PUT", path: string, b
     }
     throw new Error(`Jira ${res.status}: ${msg}`);
   }
+  const text = await res.text();
+  return text ? JSON.parse(text) : undefined;
 }
 
 const upsertProject = () =>
@@ -100,8 +104,10 @@ export async function crawlJira(
   db.prepare("DELETE FROM jira_issues WHERE source = 'seed'").run();
   db.prepare("DELETE FROM jira_projects WHERE source = 'seed'").run();
   const up = upsertProject();
+  const setReview = db.prepare("UPDATE jira_projects SET review_status = ? WHERE key = ?");
   for (const p of projects) {
     up.run({ key: p.key, name: p.name, url: `${cfg.baseUrl}/browse/${p.key}`, lead: p.lead?.displayName ?? null, source: "jira" });
+    setReview.run(await projectReviewStatus(cfg, p.key), p.key);
   }
   log(`Found ${projects.length} Jira projects`);
 
@@ -219,7 +225,7 @@ function issueRow(cfg: JiraConfig, i: any) {
 }
 
 /** Re-read one issue straight from Jira (not the search index, so no indexing lag) and store it. */
-async function refreshIssue(cfg: JiraConfig, key: string) {
+export async function refreshIssue(cfg: JiraConfig, key: string) {
   const issue = await jiraGet<any>(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}?fields=${ISSUE_FIELDS}`);
   upsertJiraIssue().run(issueRow(cfg, issue));
   markBacklog();
@@ -268,7 +274,7 @@ export async function moveJiraIssue(key: string, column: Column): Promise<MoveRe
   const want = TARGET_CATEGORY[column];
 
   // 1) status transition
-  const reviewLike = /review|revisi|qa|test|verif/i;
+  const reviewLike = REVIEW_STATUS;
   const { transitions } = await jiraGet<{ transitions: any[] }>(cfg, `/rest/api/3/issue/${encodeURIComponent(key)}/transitions`);
   const currentIsReview = reviewLike.test(issue.fields.status?.name ?? "");
   const needsTransition = currentCat !== want || (column === "In Review" && !currentIsReview) || (column === "In Progress" && currentIsReview);
@@ -319,4 +325,15 @@ export async function moveJiraIssue(key: string, column: Column): Promise<MoveRe
   }
   if (changed) logActivity("jira", `Moved ${key} to ${column} in Jira (${row.status})`, `${cfg.baseUrl}/browse/${key}`);
   return { key, status: row.status, column: row.column_name, sprint: row.sprint, changed, note: notes.join(" ") || undefined };
+}
+
+/** Name of the project's code-review status (e.g. "En revisión"), or null when its workflow has none. */
+async function projectReviewStatus(cfg: JiraConfig, projectKey: string): Promise<string | null> {
+  try {
+    const types = await jiraGet<any[]>(cfg, `/rest/api/3/project/${encodeURIComponent(projectKey)}/statuses`);
+    for (const t of types) for (const st of t.statuses ?? []) if (REVIEW_STATUS.test(st.name) || REVIEW_STATUS.test(st.untranslatedName ?? "")) return st.name;
+  } catch {
+    /* permissions: treat as no review status */
+  }
+  return null;
 }

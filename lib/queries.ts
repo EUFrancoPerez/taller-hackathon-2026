@@ -98,6 +98,7 @@ export interface JiraRow {
   updated_at: string;
   source: string;
   prs: string | null; // json array of LinkedPr
+  gh_issues: string | null; // json array of {number, repo, url, state, title}
 }
 
 export interface FindingRow {
@@ -209,7 +210,9 @@ export function listIssues(repoId: number): IssueRow[] {
 
 const JIRA_SELECT = `SELECT j.*,
   (SELECT json_group_array(json_object('number', p.number, 'repo', r.name, 'full_name', r.full_name, 'url', p.url, 'state', p.state, 'draft', p.draft, 'title', p.title, 'review', p.review_decision, 'checks', p.checks_state, 'author', p.author, 'updated', p.updated_at))
-     FROM work_order_links w JOIN pull_requests p ON p.id = w.pr_id JOIN repos r ON r.id = p.repo_id WHERE w.jira_key = j.key) AS prs
+     FROM work_order_links w JOIN pull_requests p ON p.id = w.pr_id JOIN repos r ON r.id = p.repo_id WHERE w.jira_key = j.key) AS prs,
+  (SELECT json_group_array(json_object('number', i.number, 'repo', r.name, 'url', i.url, 'state', i.state, 'title', i.title))
+     FROM work_order_issue_links wi JOIN issues i ON i.id = wi.issue_id JOIN repos r ON r.id = i.repo_id WHERE wi.jira_key = j.key) AS gh_issues
   FROM jira_issues j`;
 
 export function listJira(where: { projectId?: number; repoId?: number } = {}): JiraRow[] {

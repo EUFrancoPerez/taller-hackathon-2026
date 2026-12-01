@@ -13,7 +13,9 @@
     "seed:demo": "tsx scripts/seed-demo-org.ts",
     "seed:jira": "tsx scripts/seed-jira.ts",
     "intel": "tsx scripts/intel-refresh.ts",
-    "jira:boards": "tsx scripts/jira-boards.ts"
+    "jira:boards": "tsx scripts/jira-boards.ts",
+    "jira:align": "tsx scripts/jira-align-columns.ts",
+    "jira:verify": "tsx scripts/jira-verify-columns.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

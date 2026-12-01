@@ -131,6 +131,14 @@ CREATE TABLE IF NOT EXISTS work_order_links (
   PRIMARY KEY (jira_key, pr_id)
 );
 
+-- GitHub issues tracked as (part of) a Jira work order
+CREATE TABLE IF NOT EXISTS work_order_issue_links (
+  jira_key TEXT NOT NULL,
+  issue_id INTEGER NOT NULL,
+  source TEXT,
+  PRIMARY KEY (jira_key, issue_id)
+);
+
 CREATE TABLE IF NOT EXISTS dependencies (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   repo_id INTEGER NOT NULL,
@@ -260,7 +268,11 @@ function open(): Database.Database {
   db.pragma("busy_timeout = 5000");
   db.exec(SCHEMA);
   // lightweight migrations for DBs created by earlier builds
-  for (const sql of ["ALTER TABLE repo_vulnerabilities ADD COLUMN vulnerable_range TEXT"]) {
+  for (const sql of [
+    "ALTER TABLE repo_vulnerabilities ADD COLUMN vulnerable_range TEXT",
+    "ALTER TABLE jira_projects ADD COLUMN review_status TEXT",
+    "ALTER TABLE repo_vulnerabilities ADD COLUMN work_order_key TEXT",
+  ]) {
     try {
       db.exec(sql);
     } catch {

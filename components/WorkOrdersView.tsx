@@ -5,6 +5,8 @@ import { Kanban } from "./Kanban";
 import { Empty, Kpi, PersonPill, PrStateChip, Section, Tabs, timeAgo } from "./ui";
 import { linkedPrs, type JiraRow, type PrRow } from "@/lib/queries";
 import { JiraSyncButton } from "./JiraSyncButton";
+import { CreateWorkOrderButton, TrackAllButton } from "./WorkOrderButtons";
+import { CircleDot } from "lucide-react";
 import { getSetting } from "@/lib/db/client";
 import { jiraConfigFromEnv } from "@/lib/agent/jira";
 
@@ -24,10 +26,12 @@ interface Props {
   openPrs: PrRow[];
   base: string;
   tab: string;
+  untrackedIssues?: { id: number; number: number; title: string; url: string; labels: string; created_at: string; repo_name: string; full_name: string }[];
 }
 
 /** Jira ⇄ PR tracking: per-ticket PR status, linked work orders, and gaps on either side. */
-export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
+export function WorkOrdersView({ tickets, openPrs, base, tab, untrackedIssues = [] }: Props) {
+  const jiraOn = Boolean(jiraConfigFromEnv(getSetting("jira_url")));
   const inFlight = tickets.filter((t) => t.column_name === "In Progress" || t.column_name === "In Review");
   const linked = tickets.filter((t) => linkedPrs(t).length > 0);
   const stuck = inFlight.filter((t) => linkedPrs(t).length === 0);
@@ -39,7 +43,7 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
     { key: "board", label: "Board", count: tickets.length },
     { key: "tracking", label: "Tracking", count: tickets.filter((t) => t.column_name !== "Done").length },
     { key: "links", label: "Linked to PRs", count: linked.length },
-    { key: "gaps", label: "Gaps", count: orphanPrs.length + stuck.length },
+    { key: "gaps", label: "Gaps", count: orphanPrs.length + untrackedIssues.length + stuck.length },
   ];
 
   return (
@@ -66,7 +70,20 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
       )}
 
       {tab === "gaps" && (
+        <>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="text-[12.5px] text-muted">
+            {orphanPrs.length + untrackedIssues.length
+              ? `${orphanPrs.length + untrackedIssues.length} open PRs and issues aren't tracked as Jira work orders yet.`
+              : "Every open PR and issue is tracked as a work order."}
+          </div>
+          <TrackAllButton
+            disabled={!jiraOn}
+            items={[...orphanPrs.map((p) => ({ kind: "pr" as const, id: p.id })), ...untrackedIssues.map((i) => ({ kind: "issue" as const, id: i.id }))]}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-6">
+          <div>
           <Section title="Open PRs without a ticket" hint={`${orphanPrs.length}`}>
             <div className="card divide-y divide-line">
               {orphanPrs.length === 0 && <div className="px-4 py-3 text-[12.5px] text-muted">Every open PR references a ticket.</div>}
@@ -85,10 +102,34 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
                     </div>
                   </div>
                   <PrStateChip state={p.state} draft={p.draft} review={p.review_decision} checks={p.checks_state} />
+                  <CreateWorkOrderButton kind="pr" id={p.id} disabled={!jiraOn} />
                 </div>
               ))}
             </div>
           </Section>
+          <Section title="Open issues without a ticket" hint={`${untrackedIssues.length}`}>
+            <div className="card divide-y divide-line">
+              {untrackedIssues.length === 0 && <div className="px-4 py-3 text-[12.5px] text-muted">Every open issue is tracked.</div>}
+              {untrackedIssues.slice(0, 50).map((i) => (
+                <div key={i.id} className="flex items-start gap-3 px-4 py-2.5">
+                  <CircleDot size={13} className="mt-0.5 shrink-0 text-[#0a7a1f]" aria-label="Open issue" />
+                  <div className="min-w-0 flex-1">
+                    <a href={i.url} target="_blank" rel="noreferrer" className="block truncate text-[12.5px] text-ink hover:text-accent">
+                      {i.title}
+                    </a>
+                    <div className="text-[11px] text-muted">
+                      <Link href={`/repos/${i.full_name}?tab=issues`} className="hover:text-accent">
+                        {i.repo_name}
+                      </Link>
+                      #{i.number} · {(JSON.parse(i.labels ?? "[]") as string[]).join(", ") || "no labels"} · {timeAgo(i.created_at)}
+                    </div>
+                  </div>
+                  <CreateWorkOrderButton kind="issue" id={i.id} disabled={!jiraOn} />
+                </div>
+              ))}
+            </div>
+          </Section>
+          </div>
           <Section title="In progress / review with no PR" hint={`${stuck.length}`}>
             <div className="card divide-y divide-line">
               {stuck.length === 0 && <div className="px-4 py-3 text-[12.5px] text-muted">Every in-flight ticket has a PR.</div>}
@@ -109,6 +150,7 @@ export function WorkOrdersView({ tickets, openPrs, base, tab }: Props) {
             </div>
           </Section>
         </div>
+        </>
       )}
     </>
   );
