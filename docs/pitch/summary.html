@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Chiron for CVS Health · 6-slide summary</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink:#18181b; --muted:#63636e; --faint:#a1a1aa; --line:#e7e7ea; --accent:#6d5ce8; --accent-soft:#f1efff; --red:#c62828; --green:#0a7a1f; --green-soft:#ecf8ee; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #e9e9ee; font-family: Inter, system-ui, sans-serif; color: var(--ink); font-weight: 300; }
+  .deck { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 32px 0; }
+  .slide { position: relative; width: 1280px; height: 720px; background: #fff; overflow: hidden; padding: 70px 80px; display: flex; flex-direction: column; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+  .dark { background: #111113; color: #f4f4f5; }
+  .kicker { font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 500; }
+  .dark .kicker { color: #b8aefc; }
+  h1 { font-size: 66px; line-height: 1.06; font-weight: 400; letter-spacing: -0.025em; margin: 0; }
+  h2 { font-size: 46px; line-height: 1.1; font-weight: 400; letter-spacing: -0.02em; margin: 14px 0 0; }
+  strong { font-weight: 500; }
+  .muted { color: var(--muted); } .dark .muted { color: #a1a1aa; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: .85em; }
+  .grid { display: grid; gap: 22px; }
+  .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); } .g5 { grid-template-columns: repeat(5, 1fr); }
+  .stat .n { font-size: 84px; font-weight: 300; letter-spacing: -0.04em; line-height: 1; }
+  .stat .l { font-size: 20px; line-height: 1.35; margin-top: 14px; }
+  .stat .s { font-size: 13px; color: var(--faint); margin-top: 10px; }
+  .pillar { border-top: 3px solid var(--accent); padding-top: 18px; }
+  .pillar .t { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); font-weight: 500; }
+  .pillar h3 { font-size: 26px; font-weight: 400; margin: 10px 0 8px; line-height: 1.2; }
+  .pillar p { font-size: 17px; color: #3f3f46; margin: 0; line-height: 1.45; }
+  .proof .n { font-size: 64px; font-weight: 300; letter-spacing: -0.03em; line-height: 1; }
+  .proof .l { font-size: 17px; line-height: 1.35; margin-top: 12px; }
+  .shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: auto; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; height: 170px; object-fit: cover; object-position: left top; border: 1px solid var(--line); border-radius: 10px; display: block; }
+  .shots figcaption { font-size: 13px; color: var(--muted); margin-top: 7px; }
+  .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 30px; }
+  .step { border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px; }
+  .step .i { display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: #18181b; color: #fff; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; }
+  .step h4 { font-size: 17px; font-weight: 500; margin: 12px 0 6px; }
+  .step p { font-size: 14px; color: #3f3f46; margin: 0; line-height: 1.4; }
+  .footer { position: absolute; left: 80px; right: 80px; bottom: 28px; display: flex; justify-content: space-between; font-size: 12px; color: var(--faint); }
+  .dark .footer { color: #52525b; }
+  .ask { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; margin-top: 40px; }
+  .box { border-radius: 16px; padding: 24px 26px; }
+  .box.g { background: var(--green-soft); border: 1px solid #bfe5c5; }
+  .box.a { background: var(--accent-soft); border: 1px solid #d9d3fd; }
+  .box h3 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; margin: 0 0 12px; }
+  .box li { font-size: 19px; line-height: 1.5; margin: 4px 0; }
+  .box ul { margin: 0; padding-left: 22px; }
+  a { color: #b8aefc; text-decoration: none; }
+  @page { size: 13.333in 7.5in; margin: 0; }
+  @media print {
+    body { background: #fff; }
+    .deck { padding: 0; gap: 0; display: block; }
+    .slide { width: 13.333in; height: 7.5in; box-shadow: none; page-break-after: always; break-after: page; }
+    .slide:last-child { page-break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+
+<!-- 1 -->
+<section class="slide dark" style="justify-content:center">
+  <div class="kicker">Chiron · for CVS Health</div>
+  <h1 style="margin-top:26px;max-width:1060px">Stop the vulnerabilities that are breaking companies, <span style="color:#b8aefc">before they break CVS Health.</span></h1>
+  <p class="muted" style="font-size:24px;margin-top:30px;max-width:980px;line-height:1.45">An AI agent that finds what attackers exploit <em>today</em> across every repo, fixes it in one reviewed PR, and tracks it to done in Jira.</p>
+  <div class="footer"><span>Taller · Hackathon 2026</span><span>Live prototype · GitHub + Jira</span></div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">Why now</div>
+  <h2>Attackers' #1 way in is now a known vulnerability, and healthcare pays the most.</h2>
+  <div class="grid g3" style="margin-top:64px">
+    <div class="stat"><div class="n" style="color:var(--red)">31%</div><div class="l">of breaches start by <strong>exploiting a vulnerability</strong>, now the top entry point</div><div class="s">Verizon DBIR 2026</div></div>
+    <div class="stat"><div class="n" style="color:var(--red)">$6.64M</div><div class="l">average <strong>healthcare</strong> breach, the highest of any industry</div><div class="s">IBM Cost of a Data Breach 2026</div></div>
+    <div class="stat"><div class="n">&lt;1%</div><div class="l">of CVEs are actually exploited. Teams drown in the other <strong>99%</strong></div><div class="s">CISA Known Exploited Vulnerabilities</div></div>
+  </div>
+  <div class="footer"><span>chiron · for CVS Health</span><span>2</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">What Chiron does</div>
+  <h2>From “breaking companies now” to a merged fix, in one place.</h2>
+  <div class="grid g4" style="margin-top:60px">
+    <div class="pillar"><div class="t">Know</div><h3>What's exploited, and where it hits you</h3><p>CISA KEV + EPSS matched to every repo and package, hourly.</p></div>
+    <div class="pillar"><div class="t">Fix</div><h3>One reviewed PR per package</h3><p>Claude drafts the upgrade that clears every advisory. A human approves.</p></div>
+    <div class="pillar"><div class="t">Track</div><h3>Every PR and issue is a Jira work order</h3><p>Same board, same columns. Move a card and Jira moves too.</p></div>
+    <div class="pillar"><div class="t">Prove</div><h3>Evidence for auditors</h3><p>Detected → ticket → PR → merged, timestamped.</p></div>
+  </div>
+  <div class="footer"><span>chiron · for CVS Health</span><span>3</span></div>
+</section>
+
+<!-- 4 · DEMO -->
+<section class="slide">
+  <div class="kicker">Live demo · 7 minutes</div>
+  <h2 style="font-size:40px">Let's see it on real GitHub and real Jira.</h2>
+  <div class="steps">
+    <div class="step"><span class="i">1</span><h4>Breaking now</h4><p>Log4Shell found in <span class="mono">billing-service</span>: ransomware, EPSS 99.99%</p></div>
+    <div class="step"><span class="i">2</span><h4>Fix in one PR</h4><p>One upgrade clears 30 advisories. Review, approve, post</p></div>
+    <div class="step"><span class="i">3</span><h4>Auto work order</h4><p>Jira ticket created and linked. Card lands on the board</p></div>
+    <div class="step"><span class="i">4</span><h4>Two-way board</h4><p>Drag a card, then show Jira moving</p></div>
+    <div class="step"><span class="i">5</span><h4>Ask Chiron</h4><p>“What should we fix first?”</p></div>
+  </div>
+  <div class="shots">
+    <figure><img src="../proposal/img/radar.png" alt="Threat radar" /><figcaption>Breaking companies now</figcaption></figure>
+    <figure><img src="../proposal/img/pr-modal.png" alt="Fix PR" style="object-position:center top" /><figcaption>One PR · 30 advisories</figcaption></figure>
+    <figure><img src="../proposal/img/work-orders.png" alt="Work Orders" /><figcaption>Work orders = Jira</figcaption></figure>
+    <figure><img src="../proposal/img/chat.png" alt="Chiron chat" style="object-position:right top" /><figcaption>Ask Chiron</figcaption></figure>
+  </div>
+  <div class="footer"><span>chiron · for CVS Health</span><span>4</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <div class="kicker">Proof: measured on the prototype</div>
+  <h2>Less noise, fewer changes, nothing untracked.</h2>
+  <div class="grid g4" style="margin-top:56px">
+    <div class="proof"><div class="n" style="color:var(--accent)">98%</div><div class="l">less noise: <strong>3 of 187</strong> findings are actively exploited</div></div>
+    <div class="proof"><div class="n" style="color:var(--green)">8→1</div><div class="l"><strong>Log4Shell + 7 advisories</strong> fixed by one live PR (up to 30 per upgrade)</div></div>
+    <div class="proof"><div class="n" style="color:var(--green)">100%</div><div class="l">of open PRs and issues tracked as <strong>Jira work orders</strong></div></div>
+    <div class="proof"><div class="n" style="color:var(--green)">78/78</div><div class="l">tickets in the <strong>same column</strong> in Chiron and Jira</div></div>
+  </div>
+  <div class="grid g3" style="margin-top:44px">
+    <div class="proof"><div class="n" style="font-size:44px">148 repos</div><div class="l">14,231 dependencies crawled in minutes</div></div>
+    <div class="proof"><div class="n" style="font-size:44px">1,805</div><div class="l">exploited CVEs tracked, refreshed hourly</div></div>
+    <div class="proof"><div class="n" style="font-size:44px">$0.22</div><div class="l">AI cost to organize a 148-repo org</div></div>
+  </div>
+  <div class="footer"><span>chiron · for CVS Health</span><span>5</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide dark">
+  <div class="kicker">The ask</div>
+  <h2 style="font-size:52px">A 6-week, read-only pilot on one business unit.</h2>
+  <div class="ask">
+    <div class="box g" style="color:var(--ink)"><h3 style="color:var(--green)">Success means</h3><ul>
+      <li><strong>&lt; 1 hour</strong> to answer “are we affected?”</li>
+      <li><strong>100%</strong> of exploited findings owned + ticketed in 24 h</li>
+      <li><strong>50% faster</strong> remediation of exploited vulnerabilities</li></ul></div>
+    <div class="box a" style="color:var(--ink)"><h3 style="color:var(--accent)">We need</h3><ul>
+      <li>An executive sponsor (AppSec or Engineering)</li>
+      <li>One business unit · 50–200 repos</li>
+      <li>GitHub App + Jira access, in your cloud</li></ul></div>
+  </div>
+  <p class="muted" style="font-size:17px;margin-top:auto;padding-bottom:30px">No source code or patient data sent to the AI · human approval on every change · runs in CVS Health's tenant</p>
+  <div class="footer"><span>Sources: Verizon DBIR 2026 · IBM Cost of a Data Breach 2026 · CISA KEV · Chiron prototype measurements</span><span>6</span></div>
+</section>
+
+</div>
+</body>
+</html>

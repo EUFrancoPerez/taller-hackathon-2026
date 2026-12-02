@@ -145,7 +145,7 @@
   <p><strong>Chiron</strong> is an agent built for that. It connects to GitHub and Jira, maps every repository's dependencies, cross-references them with the U.S. government's list of <em>actively exploited</em> vulnerabilities (CISA KEV) and exploit-probability scores (EPSS), and turns each risk into a fix. It drafts a pull request or issue that a human approves, then tracks the work against Jira work orders until it's done.</p>
 
   <div class="kpis">
-    <div class="kpi"><div class="l">Built and validated in</div><div class="v">1 day</div><div class="h">hackathon prototype, real systems</div></div>
+    <div class="kpi"><div class="l">Built and validated in</div><div class="v">1 week</div><div class="h">hackathon prototype, real systems</div></div>
     <div class="kpi"><div class="l">Scale test</div><div class="v">148</div><div class="h">repos · 14,231 dependencies crawled</div></div>
     <div class="kpi red"><div class="l">Exploited CVEs tracked</div><div class="v">1,805</div><div class="h">CISA KEV, refreshed hourly</div></div>
     <div class="kpi green"><div class="l">One PR fixed</div><div class="v">8</div><div class="h">Log4j advisories incl. Log4Shell</div></div>
@@ -208,7 +208,7 @@
 <section class="page">
   <div class="eyebrow">03 · What Chiron does (continued)</div>
   <h3 style="margin-top:0">Work orders ⇄ code: delivery visibility per project</h3>
-  <p>Chiron links Jira tickets to the pull requests that implement them, using keys in PR titles, branches and descriptions. Each project gets a board in Chiron's execution layout, with every linked PR's review and CI state. An in-progress ticket with an open, ready PR moves to <em>In Review</em> automatically.</p>
+  <p>Chiron links Jira tickets to the pull requests that implement them, using keys in PR titles, branches and descriptions. Each project gets a board in Chiron's execution layout, with every linked PR's review and CI state. The Jira boards carry the <strong>same five columns</strong> (Chiron added an In Review status and column through the API), and moving a card in Chiron moves the ticket in Jira. <strong>Every open PR and GitHub issue</strong>, including Chiron's own security fixes, becomes a linked Jira work order: the key goes into the GitHub title, and a finding's issue and fix PR share one ticket.</p>
   <figure><img src="img/work-orders.png" alt="Work Orders board" /><figcaption>Project Work Orders board (live Jira data): PR coverage, open PRs without a ticket, and in-flight tickets without a PR.</figcaption></figure>
   <div class="grid2">
     <figure><img src="img/gaps.png" alt="Gaps" /><figcaption>Gaps: work happening without a ticket, and tickets “in progress” with no code.</figcaption></figure>
@@ -236,11 +236,11 @@
     <tr><td><strong>Scale crawl</strong><br><span class="muted">public org <span class="mono">snyk-labs</span></span></td><td>148 repositories · 1,693 PRs · 14,231 dependencies across 7 ecosystems · 4,636 findings · Claude grouped repos into 6 product projects. About $0.22 of Claude usage.</td></tr>
     <tr><td><strong>Demo organization</strong><br><span class="muted">6 services: Java, PHP, Go, Node, Python</span></td><td>187 findings, 18 critical, <strong>3 actively exploited</strong> (Log4Shell ×2 with ransomware use, HTTP/2 Rapid Reset) plus 2 PHP-runtime CVEs flagged for verification.</td></tr>
     <tr><td><strong>Remediation on GitHub</strong></td><td>Opened a Claude-drafted issue (labelled <span class="mono">security</span>) and draft PRs. The <span class="mono">log4j-core</span> PR bumps a Maven property and resolves <strong>8 advisories at once</strong>. Finding statuses updated automatically and survive re-crawls.</td></tr>
-    <tr><td><strong>Jira Cloud</strong></td><td>Crawled 6 live projects / 67 tickets with active sprints. 6 tickets linked to their PRs. Language-independent: it handled a Spanish-language Jira site.</td></tr>
+    <tr><td><strong>Jira Cloud</strong></td><td>6 live projects with active sprints. <strong>17 / 17</strong> open PRs and issues tracked as work orders. Two-way board sync, and an In Review column added to 5 boards. <strong>78 / 78</strong> tickets verified in the same column in Chiron and Jira. Language-independent: it handled a Spanish-language Jira site.</td></tr>
     <tr><td><strong>Threat intel</strong></td><td>CISA KEV catalog v2026.11.25 (1,805 CVEs), EPSS scores for 624 CVEs dated the same day, and 85 exploited CVEs mapped to open-source packages. First sync about 40s, then incremental.</td></tr>
     <tr><td><strong>Quality</strong></td><td>24 unit tests (manifest parsers, version comparison incl. Maven 4-part versions, range matching, PR bumpers, threat-intel matching), typecheck, lint and production build all pass.</td></tr>
   </table>
-  <div class="callout green"><strong>What the one-day build demonstrates:</strong> an AI agent that <em>acts</em> on CVS-style systems (GitHub, Jira) safely, with reviewable output, idempotent re-runs and an audit-friendly state model. That is the hard part to get right. Hardening it for an enterprise rollout is well-understood engineering (§08).</div>
+  <div class="callout green"><strong>What the hackathon build demonstrates:</strong> an AI agent that <em>acts</em> on CVS-style systems (GitHub, Jira) safely, with reviewable output, idempotent re-runs and an audit-friendly state model. That is the hard part to get right. Hardening it for an enterprise rollout is well-understood engineering (§08).</div>
 </section>
 
 <!-- ============ HOW CVS USES IT ============ -->
@@ -321,7 +321,7 @@
 <!-- ============ LIMITATIONS ============ -->
 <section class="page">
   <div class="eyebrow">08 · Honest limitations & roadmap</div>
-  <h2>What a one-day prototype does not do yet</h2>
+  <h2>What a hackathon prototype does not do yet</h2>
   <div class="grid2" style="margin-top:14px">
     <div class="card"><h4>Coverage</h4><ul><li>Ecosystems: npm, Composer, Go, Maven, PyPI, RubyGems, Cargo. <strong>Not yet:</strong> Gradle, yarn/pnpm lockfiles, NuGet/.NET, container images</li><li>Language-runtime CVEs (e.g. PHP itself) are flagged for manual check. Runtime versions aren't read from Dockerfiles/CI yet.</li><li>No reachability analysis (whether vulnerable code is actually called)</li></ul></div>
     <div class="card"><h4>Fix automation</h4><ul><li>Edits manifests and doesn't regenerate lockfiles yet. The PR asks reviewers to run <span class="mono">npm install</span> / <span class="mono">go mod tidy</span>.</li><li>Doesn't run tests itself. It relies on the repo's CI.</li><li>Findings close on re-scan, not yet on merge events.</li></ul></div>
@@ -418,6 +418,7 @@
       <li>Idempotent crawls. Finding statuses persist across runs.</li></ul></div>
   </div>
 
+  <div class="keep">
   <hr />
   <div class="eyebrow">Appendix C · References</div>
   <table>
@@ -434,6 +435,7 @@
     <tr><td>HTTP/2 Rapid Reset (CVE-2023-44487)</td><td><a href="https://nvd.nist.gov/vuln/detail/CVE-2023-44487">nvd.nist.gov/vuln/detail/CVE-2023-44487</a></td></tr>
     <tr><td>HIPAA Security Rule (HHS)</td><td><a href="https://www.hhs.gov/hipaa/for-professionals/security/index.html">hhs.gov/hipaa/for-professionals/security</a></td></tr>
   </table>
+  </div>
   <p class="footer-note" style="margin-top:40px">Chiron by Taller · Hackathon 2026 prototype · All screenshots are from the working application against live GitHub, Jira Cloud and public vulnerability data. Demo repositories are an isolated test organization with intentionally outdated dependencies.</p>
 </section>
 

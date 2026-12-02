@@ -204,7 +204,8 @@
       <ul class="clean" style="margin-top:0">
         <li>Tickets linked to the PRs that implement them, showing <strong>review and CI state</strong></li>
         <li><strong>Drag a card and Jira moves</strong> (status + sprint), in any workflow language</li>
-        <li><strong>67 / 67</strong> tickets verified in the same column in Chiron and Jira</li>
+        <li><strong>Every open PR and issue is a Jira work order</strong>, including Chiron's own security fixes (17 / 17 tracked)</li>
+        <li><strong>78 / 78</strong> tickets verified in the same column in Chiron and Jira</li>
         <li>Gaps flagged: <em>PRs with no ticket</em>, <em>in progress with no PR</em></li>
       </ul>
     </div>
@@ -237,7 +238,7 @@
     <div class="stat"><div class="n">148</div><div class="l">repos crawled in minutes: 1,693 PRs, <strong>14,231 dependencies</strong>, 7 ecosystems</div></div>
     <div class="stat"><div class="n accent">98%</div><div class="l">less noise: <strong>3 of 187</strong> findings are actively exploited and need action this week</div></div>
     <div class="stat"><div class="n green">30×</div><div class="l">fewer PRs: one upgrade resolved <strong>30 advisories</strong> (8 for Log4j) vs one PR per advisory</div></div>
-    <div class="stat"><div class="n green">67/67</div><div class="l">Jira tickets in the <strong>same column</strong> in Chiron and Jira, synced both ways</div></div>
+    <div class="stat"><div class="n green">78/78</div><div class="l">Jira tickets in the <strong>same column</strong> in Chiron and Jira. <strong>100%</strong> of open PRs and issues tracked as work orders</div></div>
     <div class="stat"><div class="n">1,805</div><div class="l">exploited CVEs tracked from CISA KEV, <strong>refreshed hourly</strong>, plus daily EPSS scores</div></div>
     <div class="stat"><div class="n">&lt;1 h</div><div class="l">from a new CISA KEV entry to an <strong>org-wide exposure list</strong> (hourly refresh; scheduled runs in pilot)</div></div>
     <div class="stat"><div class="n">$0.22</div><div class="l">Claude cost to crawl and organize the <strong>148-repo org</strong></div></div>
@@ -371,7 +372,7 @@
     <tr><td>1,805 known exploited CVEs; ransomware use; fix deadlines</td><td><a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA Known Exploited Vulnerabilities catalog</a> (v2026.11.25)</td></tr>
     <tr><td>Exploitation probability scores</td><td><a href="https://www.first.org/epss/">FIRST EPSS</a></td></tr>
     <tr><td>Package/version advisories</td><td><a href="https://github.com/advisories">GitHub Advisory Database</a> · <a href="https://osv.dev">OSV.dev</a></td></tr>
-    <tr><td>148 repos, 14,231 deps, 3/187 exploited, 30 advisories per PR, 67/67 Jira parity, $0.22</td><td>Measured on the Chiron prototype (see proposal §04)</td></tr>
+    <tr><td>148 repos, 14,231 deps, 3/187 exploited, 30 advisories per upgrade, 8 per live PR, 78/78 Jira parity, 17/17 PRs &amp; issues tracked, $0.22</td><td>Measured on the Chiron prototype (see proposal §04)</td></tr>
   </table>
   <div class="src">Change Healthcare is cited for the scale of a healthcare ransomware attack. Its reported entry point was compromised credentials, not a dependency vulnerability.</div>
   <div class="footer"><span class="brand">chiron · for CVS Health</span><span>16</span></div>
